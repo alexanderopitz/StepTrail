@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -34,7 +34,7 @@
   <ItemGroup>
     <!-- GitHub-Repository („Besitzer/Name“), in dessen Releases die App nach Updates sucht.
          Muss öffentlich sein. Leer = Benutzer trägt es in den Einstellungen ein. -->
-    <AssemblyMetadata Include="UpdateRepository" Value="" />
+    <AssemblyMetadata Include="UpdateRepository" Value="alexanderopitz/StepTrail" />
   </ItemGroup>
 
   <ItemGroup>
