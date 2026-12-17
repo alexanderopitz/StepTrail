@@ -1,0 +1,29 @@
+﻿<Window x:Class="StepTrail.Views.RecordingOverlay"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="clr-namespace:StepTrail.ViewModels"
+        mc:Ignorable="d"
+        d:DataContext="{d:DesignInstance Type=vm:MainViewModel}"
+        Title="StepTrail – Aufnahme"
+        WindowStyle="None" ResizeMode="NoResize" SizeToContent="WidthAndHeight"
+        Topmost="True" ShowInTaskbar="False" ShowActivated="False"
+        Background="#FF202124" FontFamily="Segoe UI" FontSize="13"
+        MouseLeftButtonDown="OnMouseLeftButtonDown">
+
+    <Border Padding="12,8" BorderBrush="#FF3C4043" BorderThickness="1">
+        <StackPanel Orientation="Horizontal">
+            <Ellipse x:Name="RecDot" Width="12" Height="12" Fill="#FFE53935" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <TextBlock Text="{Binding OverlayStatusText}" Foreground="White" FontWeight="SemiBold"
+                       VerticalAlignment="Center" Width="72" />
+            <TextBlock Foreground="#FFBDC1C6" VerticalAlignment="Center" Margin="4,0,14,0">
+                <Run Text="Schritte: " /><Run Text="{Binding StepCount, Mode=OneWay}" FontWeight="Bold" Foreground="White" />
+            </TextBlock>
+            <Button Content="{Binding PauseButtonText}" Command="{Binding TogglePauseCommand}"
+                    Style="{StaticResource OverlayButton}" ToolTip="{Binding PauseHotkeyText}" />
+            <Button Content="■ Stopp" Command="{Binding StopCommand}"
+                    Style="{StaticResource OverlayButton}" ToolTip="{Binding StartStopHotkeyText}" Margin="6,0,0,0" />
+        </StackPanel>
+    </Border>
+</Window>

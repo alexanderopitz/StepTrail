@@ -1,0 +1,46 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>StepTrail</RootNamespace>
+    <AssemblyName>StepTrail</AssemblyName>
+    <Version>1.0.0</Version>
+    <Product>StepTrail</Product>
+    <Description>Schritt-für-Schritt-Anleitungen per Mausklick</Description>
+    <Copyright>© 2026</Copyright>
+    <ApplicationIcon>Assets/StepTrail.ico</ApplicationIcon>
+    <!-- Per-Monitor-DPI-Awareness V2 + asInvoker (keine Adminrechte) -->
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <SatelliteResourceLanguages>de;en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- MIT-Lizenz: Source-Generatoren für ObservableObject/RelayCommand (MVVM) -->
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <!-- MIT-Lizenz: offizielles Microsoft-SDK zum Erzeugen von Word-Dateien (.docx), ohne installiertes Office -->
+    <PackageReference Include="DocumentFormat.OpenXml" Version="3.5.1" />
+    <!-- MIT-Lizenz: UI Automation 3 (COM) mit Timeouts; erkennt Elemente auch in Chrome/Edge/WinUI zuverlässiger
+         als das alte System.Windows.Automation -->
+    <PackageReference Include="FlaUI.UIA3" Version="5.0.0" />
+    <!-- MIT-Lizenz: PDF-Erzeugung (echter, durchsuchbarer Text, eingebettete Schrift-Teilmengen).
+         Bewusst nicht PDFsharp/MigraDoc: aktuelle Versionen stehen unter AGPL-3.0. -->
+    <PackageReference Include="SkiaSharp" Version="4.159.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- GitHub-Repository („Besitzer/Name“), in dessen Releases die App nach Updates sucht.
+         Muss öffentlich sein. Leer = Benutzer trägt es in den Einstellungen ein. -->
+    <AssemblyMetadata Include="UpdateRepository" Value="" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Fenster-Icon (pack://-Ressource) und Lizenztexte der Abhängigkeiten im Ausgabeordner -->
+    <Resource Include="Assets/StepTrail.ico" />
+    <None Include="THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

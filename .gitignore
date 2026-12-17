@@ -1,0 +1,11 @@
+# Build-Ausgaben
+bin/
+obj/
+*.user
+
+# Visual Studio
+.vs/
+
+# Installer-Zwischenstand und fertige Setups (die Setups kommen in GitHub-Releases)
+installer/publish/
+installer/output/

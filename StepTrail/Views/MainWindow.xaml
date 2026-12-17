@@ -1,0 +1,361 @@
+﻿<Window x:Class="StepTrail.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="clr-namespace:StepTrail.ViewModels"
+        xmlns:views="clr-namespace:StepTrail.Views"
+        xmlns:export="clr-namespace:StepTrail.Services.Export"
+        mc:Ignorable="d"
+        d:DataContext="{d:DesignInstance Type=vm:MainViewModel}"
+        Title="{Binding WindowTitle}" Height="820" Width="1400" MinHeight="520" MinWidth="980"
+        WindowStartupLocation="CenterScreen"
+        FontFamily="Segoe UI" FontSize="13" Icon="pack://application:,,,/StepTrail;component/Assets/StepTrail.ico">
+
+    <Window.InputBindings>
+        <KeyBinding Gesture="Ctrl+Z" Command="{Binding UndoCommand}" />
+        <KeyBinding Gesture="Ctrl+Y" Command="{Binding RedoCommand}" />
+        <KeyBinding Gesture="Ctrl+Shift+Z" Command="{Binding RedoCommand}" />
+        <KeyBinding Gesture="Ctrl+S" Command="{Binding SaveCommand}" />
+        <KeyBinding Gesture="Ctrl+O" Command="{Binding OpenProjectCommand}" />
+    </Window.InputBindings>
+
+    <DockPanel>
+        <!-- ===================== Werkzeugleiste ===================== -->
+        <Border DockPanel.Dock="Top" Background="{StaticResource ToolbarBackground}" Padding="10,8"
+                BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="⚙ Einstellungen …" Click="OnSettingsClick" Margin="0"
+                        IsEnabled="{Binding IsIdle}" />
+                <StackPanel Orientation="Horizontal">
+                    <Button Style="{StaticResource PrimaryButton}" Command="{Binding StartCommand}"
+                            ToolTip="{Binding StartStopHotkeyText, StringFormat=Neue Aufnahme starten ({0})}">
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse Width="10" Height="10" Fill="White" Margin="0,0,8,0" />
+                            <TextBlock Text="Aufnahme starten" />
+                        </StackPanel>
+                    </Button>
+                    <Button Content="＋ Weiter aufnehmen" Command="{Binding ContinueRecordingCommand}"
+                            ToolTip="Neue Schritte an diese Anleitung anhängen (ungespeicherte Änderungen werden vorher gespeichert)" />
+                    <Button Content="{Binding PauseButtonText}" Command="{Binding TogglePauseCommand}"
+                            ToolTip="{Binding PauseHotkeyText, StringFormat=Pause / Fortsetzen ({0})}" />
+                    <Button Content="■ Stopp" Command="{Binding StopCommand}"
+                            ToolTip="{Binding StartStopHotkeyText, StringFormat=Aufnahme beenden ({0})}" />
+                    <Separator Margin="8,2" Style="{StaticResource {x:Static ToolBar.SeparatorStyleKey}}" />
+                    <Button Content="Öffnen …" Command="{Binding OpenProjectCommand}" ToolTip="Gespeicherte Aufnahme öffnen (Strg+O)" />
+                    <Button x:Name="RecentButton" Content="Zuletzt ▾" Click="OnRecentClick" IsEnabled="{Binding IsIdle}"
+                            ToolTip="Zuletzt geöffnete Anleitungen" />
+                    <Button Content="Speichern" Command="{Binding SaveCommand}" ToolTip="Änderungen speichern (Strg+S)" />
+                    <Button x:Name="ExportButton" Click="OnExportClick" IsEnabled="{Binding IsEditable}"
+                            ToolTip="Als HTML, Word, PDF, Markdown oder .stepguide-Datei speichern">
+                        <Button.Content>
+                            <TextBlock Text="Exportieren ▾" />
+                        </Button.Content>
+                        <Button.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="HTML – eine Datei, druckbar …" Command="{Binding ExportCommand}"
+                                          CommandParameter="{x:Static export:ExportFormat.Html}" />
+                                <MenuItem Header="Word-Dokument (.docx) …" Command="{Binding ExportCommand}"
+                                          CommandParameter="{x:Static export:ExportFormat.Docx}" />
+                                <MenuItem Header="PDF …" Command="{Binding ExportCommand}"
+                                          CommandParameter="{x:Static export:ExportFormat.Pdf}" />
+                                <MenuItem Header="Markdown + Bilderordner …" Command="{Binding ExportCommand}"
+                                          CommandParameter="{x:Static export:ExportFormat.Markdown}" />
+                                <Separator />
+                                <MenuItem Header="Als StepTrail-Datei (.stepguide) speichern …" Command="{Binding SavePackageAsCommand}" />
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
+                    <Button Content="Ordner anzeigen" Command="{Binding OpenFolderCommand}" />
+                    <Separator Margin="8,2" Style="{StaticResource {x:Static ToolBar.SeparatorStyleKey}}" />
+                    <Button Content="↶ Rückgängig" Command="{Binding UndoCommand}" ToolTip="Rückgängig (Strg+Z)" />
+                    <Button Content="↷ Wiederholen" Command="{Binding RedoCommand}" ToolTip="Wiederholen (Strg+Y)" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- ===================== Update-Hinweis ===================== -->
+        <Border DockPanel.Dock="Top" Background="#FFE8F0FE" Padding="12,6" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1"
+                Visibility="{Binding HasUpdate, Converter={StaticResource BoolToVisibility}}">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Style="{StaticResource PrimaryButton}" Content="Jetzt installieren" Command="{Binding InstallUpdateCommand}" />
+                    <Button Style="{StaticResource FlatButton}" Content="Was ist neu?" Command="{Binding OpenReleasePageCommand}"
+                            ToolTip="{Binding AvailableUpdate.Notes}" />
+                    <Button Style="{StaticResource FlatButton}" Content="Diese Version überspringen" Command="{Binding SkipUpdateCommand}" />
+                    <Button Style="{StaticResource FlatButton}" Content="Später" Command="{Binding DismissUpdateCommand}" Margin="0" />
+                </StackPanel>
+                <TextBlock Text="{Binding UpdateBannerText}" VerticalAlignment="Center" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+            </DockPanel>
+        </Border>
+
+        <!-- ===================== Statusleiste ===================== -->
+        <Border DockPanel.Dock="Bottom" Background="{StaticResource ToolbarBackground}" Padding="10,5"
+                BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Right" Foreground="{StaticResource MutedText}">
+                    <Run Text="{Binding StepCount, Mode=OneWay}" /><Run Text=" Schritte" />
+                </TextBlock>
+                <TextBlock Text="{Binding StatusText}" TextTrimming="CharacterEllipsis" />
+            </DockPanel>
+        </Border>
+
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="360" MinWidth="260" />
+                <ColumnDefinition Width="5" />
+                <ColumnDefinition Width="*" MinWidth="360" />
+                <ColumnDefinition Width="5" />
+                <ColumnDefinition Width="290" MinWidth="240" />
+            </Grid.ColumnDefinitions>
+
+            <!-- ===================== Links: Titel + Schrittliste ===================== -->
+            <DockPanel Grid.Column="0">
+                <TextBox DockPanel.Dock="Top" Margin="10,10,10,6" FontSize="16" FontWeight="SemiBold"
+                         Text="{Binding GuideTitle, UpdateSourceTrigger=PropertyChanged}"
+                         IsEnabled="{Binding IsEditable}" ToolTip="Titel der Anleitung" />
+
+                <WrapPanel DockPanel.Dock="Top" Margin="10,0,10,6">
+                    <Button Style="{StaticResource FlatButton}" Content="▲" Command="{Binding MoveUpCommand}" ToolTip="Nach oben (Alt+↑)" />
+                    <Button Style="{StaticResource FlatButton}" Content="▼" Command="{Binding MoveDownCommand}" ToolTip="Nach unten (Alt+↓)" />
+                    <Button Style="{StaticResource FlatButton}" Content="Zusammenführen" Command="{Binding MergeStepsCommand}"
+                            ToolTip="Ausgewählte Schritte (Strg+Klick) zu einem zusammenfassen" />
+                    <Button Style="{StaticResource FlatButton}" Content="Löschen" Command="{Binding DeleteStepsCommand}"
+                            ToolTip="Ausgewählte Schritte löschen (Entf)" />
+                    <Button Style="{StaticResource FlatButton}" Content="Text neu" Command="{Binding RegenerateTextCommand}"
+                            ToolTip="Schritttext aus den Aufnahmedaten neu erzeugen" />
+                </WrapPanel>
+
+                <ListBox x:Name="StepList" ItemsSource="{Binding Steps}" SelectedItem="{Binding SelectedStep}"
+                         SelectionMode="Extended" AllowDrop="True"
+                         BorderThickness="0,1,0,0" BorderBrush="{StaticResource BorderBrush}"
+                         HorizontalContentAlignment="Stretch"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.ScrollUnit="Pixel"
+                         SelectionChanged="OnStepSelectionChanged"
+                         PreviewMouseLeftButtonDown="OnStepListMouseDown"
+                         PreviewMouseMove="OnStepListMouseMove"
+                         DragOver="OnStepListDragOver" Drop="OnStepListDrop"
+                         PreviewKeyDown="OnStepListKeyDown">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:StepViewModel}">
+                            <Grid Margin="4,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Width="28" Height="28" CornerRadius="14" VerticalAlignment="Top"
+                                        Background="{StaticResource AccentBrush}" Margin="0,0,10,0">
+                                    <TextBlock Text="{Binding Number}" Foreground="White" FontWeight="Bold"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock Text="{Binding Text}" TextWrapping="Wrap" FontWeight="SemiBold"
+                                               MaxHeight="58" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Foreground="{StaticResource MutedText}" FontSize="11.5"
+                                               TextTrimming="CharacterEllipsis" Margin="0,2,0,6">
+                                        <Run Text="{Binding KindLabel, Mode=OneWay}" />
+                                        <Run>
+                                            <Run.Style>
+                                                <Style TargetType="Run">
+                                                    <Setter Property="Text" Value="" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsCropped}" Value="True">
+                                                            <Setter Property="Text" Value="· zugeschnitten" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Run.Style>
+                                        </Run>
+                                        <Run>
+                                            <Run.Style>
+                                                <Style TargetType="Run">
+                                                    <Setter Property="Text" Value="" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding HasNotes}" Value="True">
+                                                            <Setter Property="Text" Value="· mit Notiz" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Run.Style>
+                                        </Run>
+                                    </TextBlock>
+                                    <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="3"
+                                            HorizontalAlignment="Left">
+                                        <Image Source="{Binding Thumbnail}" MaxHeight="120" Stretch="Uniform"
+                                               RenderOptions.BitmapScalingMode="HighQuality" />
+                                    </Border>
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+
+            <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="{StaticResource BorderBrush}" />
+
+            <!-- ===================== Mitte: Bildeditor ===================== -->
+            <DockPanel Grid.Column="2" DataContext="{Binding Editor}" Background="{StaticResource CanvasBackground}"
+                       IsEnabled="{Binding DataContext.IsEditable, RelativeSource={RelativeSource AncestorType=Window}}">
+                <Border DockPanel.Dock="Top" Background="White" Padding="8,6"
+                        BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1">
+                    <WrapPanel>
+                        <RadioButton Style="{StaticResource ToolButton}" Content="➚ Auswählen" ToolTip="Auswählen, verschieben, Größe ändern (V)"
+                                     IsChecked="{Binding Tool, Converter={StaticResource EnumEquals}, ConverterParameter=Select}" />
+                        <RadioButton Style="{StaticResource ToolButton}" Content="➝ Pfeil" ToolTip="Pfeil ziehen (A)"
+                                     IsChecked="{Binding Tool, Converter={StaticResource EnumEquals}, ConverterParameter=Arrow}" />
+                        <RadioButton Style="{StaticResource ToolButton}" Content="▭ Rechteck" ToolTip="Rechteck ziehen (R)"
+                                     IsChecked="{Binding Tool, Converter={StaticResource EnumEquals}, ConverterParameter=Rectangle}" />
+                        <RadioButton Style="{StaticResource ToolButton}" Content="T Text" ToolTip="Klicken, um Text einzufügen (T)"
+                                     IsChecked="{Binding Tool, Converter={StaticResource EnumEquals}, ConverterParameter=Text}" />
+                        <RadioButton Style="{StaticResource ToolButton}" Content="▦ Verpixeln" ToolTip="Bereich verpixeln (P)"
+                                     IsChecked="{Binding Tool, Converter={StaticResource EnumEquals}, ConverterParameter=Pixelate}" />
+                        <RadioButton Style="{StaticResource ToolButton}" Content="■ Schwärzen" ToolTip="Bereich abdecken (B)"
+                                     IsChecked="{Binding Tool, Converter={StaticResource EnumEquals}, ConverterParameter=Blackout}" />
+                        <RadioButton Style="{StaticResource ToolButton}" Content="⛶ Zuschneiden" ToolTip="Ausschnitt ziehen oder an den Ecken anpassen (C)"
+                                     IsChecked="{Binding Tool, Converter={StaticResource EnumEquals}, ConverterParameter=Crop}" />
+                        <Separator Margin="6,2" Style="{StaticResource {x:Static ToolBar.SeparatorStyleKey}}" />
+                        <Button Style="{StaticResource FlatButton}" Content="Um Klickstelle zuschneiden" Command="{Binding CropAroundClickCommand}"
+                                ToolTip="Ausschnitt in der Größe aus den Einstellungen um die Klickstelle legen" />
+                        <Button Style="{StaticResource FlatButton}" Content="Zuschnitt entfernen" Command="{Binding ClearCropCommand}" />
+                    </WrapPanel>
+                </Border>
+
+                <Grid>
+                    <TextBlock Text="{Binding PlaceholderText}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                               Foreground="{StaticResource MutedText}" TextWrapping="Wrap" MaxWidth="340" TextAlignment="Center"
+                               Visibility="{Binding PlaceholderText, Converter={StaticResource NonEmptyToVisibility}}" />
+                    <views:ImageEditorSurface x:Name="Surface" />
+                </Grid>
+            </DockPanel>
+
+            <!-- ===================== Startansicht (keine Anleitung offen) ===================== -->
+            <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" Background="{StaticResource CanvasBackground}"
+                          Visibility="{Binding ShowWelcome, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel MaxWidth="520" Margin="32" VerticalAlignment="Center">
+                    <TextBlock Text="Willkommen bei StepTrail" FontSize="22" FontWeight="SemiBold" Margin="0,0,0,8" />
+                    <TextBlock TextWrapping="Wrap" Foreground="{StaticResource MutedText}" Margin="0,0,0,18">
+                        <Run Text="Starte eine Aufnahme und klicke dich durch den Ablauf – jeder Klick wird zu einem Schritt mit Screenshot. Beenden mit" />
+                        <Run Text="{Binding StartStopHotkeyText, Mode=OneWay}" /><Run Text="." />
+                    </TextBlock>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,26">
+                        <Button Style="{StaticResource PrimaryButton}" Command="{Binding StartCommand}" Content="Aufnahme starten" />
+                        <Button Command="{Binding OpenProjectCommand}" Content="Öffnen …" />
+                    </StackPanel>
+
+                    <StackPanel Visibility="{Binding HasRecentFiles, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="Zuletzt geöffnet" Style="{StaticResource SectionHeader}" />
+                        <ItemsControl ItemsSource="{Binding RecentFiles}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:RecentEntry}">
+                                    <Button Style="{StaticResource FlatButton}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                            Margin="0,0,0,4" Padding="10,6" ToolTip="{Binding Path}"
+                                            Command="{Binding DataContext.OpenRecentCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                            CommandParameter="{Binding Path}">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Label}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Detail}" FontSize="11.5" Foreground="{StaticResource MutedText}"
+                                                       TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+
+            <GridSplitter Grid.Column="3" HorizontalAlignment="Stretch" Background="{StaticResource BorderBrush}" />
+
+            <!-- ===================== Rechts: Eigenschaften ===================== -->
+            <ScrollViewer Grid.Column="4" VerticalScrollBarVisibility="Auto" Background="{StaticResource PanelBackground}">
+                <StackPanel Margin="14" IsEnabled="{Binding IsEditable}">
+                    <!-- Schritt -->
+                    <TextBlock Style="{StaticResource SectionHeader}">
+                        <Run Text="Schritt" /><Run Text=" " /><Run Text="{Binding SelectedStep.Number, Mode=OneWay}" />
+                    </TextBlock>
+                    <StackPanel DataContext="{Binding SelectedStep}"
+                                Visibility="{Binding Converter={StaticResource NullToVisibility}}">
+                        <TextBlock Text="Text" Style="{StaticResource FieldLabel}" Margin="0,0,0,3" />
+                        <TextBox Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" TextWrapping="Wrap"
+                                 MinHeight="60" VerticalContentAlignment="Top" SpellCheck.IsEnabled="True" Language="de-DE" />
+                        <TextBlock Text="Notizen" Style="{StaticResource FieldLabel}" />
+                        <TextBox Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}" TextWrapping="Wrap" AcceptsReturn="True"
+                                 MinHeight="80" VerticalContentAlignment="Top" SpellCheck.IsEnabled="True" Language="de-DE"
+                                 ToolTip="Zusätzliche Hinweise, erscheinen im Export unter dem Schritt" />
+                        <TextBlock Foreground="{StaticResource MutedText}" FontSize="11.5" TextWrapping="Wrap" Margin="0,6,0,0"
+                                   Text="{Binding SourceLabel}" />
+                    </StackPanel>
+
+                    <!-- Auswahl im Bild -->
+                    <StackPanel DataContext="{Binding Editor}" Margin="0,22,0,0">
+                        <TextBlock Text="Bildelement" Style="{StaticResource SectionHeader}" />
+                        <TextBlock Text="{Binding SelectionLabel}" Foreground="{StaticResource MutedText}" TextWrapping="Wrap" />
+
+                        <StackPanel Visibility="{Binding IsTextSelected, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="Text" Style="{StaticResource FieldLabel}" />
+                            <TextBox x:Name="AnnotationTextBox" Text="{Binding AnnotationText, UpdateSourceTrigger=PropertyChanged}"
+                                     AcceptsReturn="True" TextWrapping="Wrap" MinHeight="44" VerticalContentAlignment="Top" />
+                        </StackPanel>
+
+                        <StackPanel Visibility="{Binding ShowColor, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="Farbe" Style="{StaticResource FieldLabel}" />
+                            <ItemsControl ItemsSource="{x:Static vm:ImageEditorViewModel.Palette}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Style="{StaticResource SwatchButton}" Background="{Binding}" ToolTip="{Binding}"
+                                                Command="{Binding DataContext.SetColorCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                CommandParameter="{Binding}" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <DockPanel>
+                                <Border DockPanel.Dock="Right" Width="26" Height="26" Margin="6,0,0,0" CornerRadius="4"
+                                        BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
+                                        Background="{Binding Color, FallbackValue=Transparent}" />
+                                <TextBox Text="{Binding Color, UpdateSourceTrigger=PropertyChanged}" ToolTip="#RRGGBB" />
+                            </DockPanel>
+                        </StackPanel>
+
+                        <StackPanel Visibility="{Binding ShowThickness, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Style="{StaticResource FieldLabel}">
+                                <Run Text="Linienstärke: " /><Run Text="{Binding Thickness, Mode=OneWay}" /><Run Text=" px" />
+                            </TextBlock>
+                            <Slider Minimum="1" Maximum="20" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding Thickness}" />
+                        </StackPanel>
+
+                        <StackPanel Visibility="{Binding ShowFontSize, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Style="{StaticResource FieldLabel}">
+                                <Run Text="Schriftgröße: " /><Run Text="{Binding FontSize, Mode=OneWay}" /><Run Text=" px" />
+                            </TextBlock>
+                            <Slider Minimum="10" Maximum="96" TickFrequency="2" IsSnapToTickEnabled="True" Value="{Binding FontSize}" />
+                        </StackPanel>
+
+                        <StackPanel Visibility="{Binding IsMarkerSelected, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="Form" Style="{StaticResource FieldLabel}" />
+                            <ComboBox ItemsSource="{Binding MarkerShapeOptions}" DisplayMemberPath="Label"
+                                      SelectedValuePath="Value" SelectedValue="{Binding MarkerShape}" />
+                        </StackPanel>
+
+                        <Button Style="{StaticResource FlatButton}" Content="Element löschen (Entf)" Margin="0,12,0,0"
+                                HorizontalAlignment="Left" Command="{Binding DeleteSelectionCommand}"
+                                Visibility="{Binding HasSelection, Converter={StaticResource BoolToVisibility}}" />
+                    </StackPanel>
+
+                    <TextBlock Text="Tipps" Style="{StaticResource SectionHeader}" Margin="0,22,0,6" />
+                    <TextBlock TextWrapping="Wrap" Foreground="{StaticResource MutedText}" FontSize="12" LineHeight="19">
+                        Schritte per Drag &amp; Drop umsortieren, mit Strg+Klick mehrere auswählen.<LineBreak />
+                        Im Bild: Pfeiltasten verschieben (Umschalt = 10 px), Entf löscht, Esc hebt die Auswahl auf.<LineBreak />
+                        Werkzeuge: V, A, R, T, P, B, C.<LineBreak />
+                        Strg+Z / Strg+Y – Rückgängig / Wiederholen, Strg+S – Speichern.
+                    </TextBlock>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </DockPanel>
+</Window>
