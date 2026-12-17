@@ -6,22 +6,22 @@ using static StepTrail.Interop.NativeMethods;
 namespace StepTrail.Services;
 
 /// <summary>
-/// Globale Low-Level-Hooks für Maus (WH_MOUSE_LL) und optional Tastatur (WH_KEYBOARD_LL).
+/// Global low-level hooks for the mouse (WH_MOUSE_LL) and optionally the keyboard (WH_KEYBOARD_LL).
 ///
-/// Beide Hooks laufen auf einem eigenen Thread mit eigener Message-Loop. Damit hängt die
-/// Eingabe des ganzen Systems nicht am UI-Thread: Selbst wenn WPF gerade beschäftigt ist,
-/// kehren die Callbacks sofort zurück. Installiert sind die Hooks nur zwischen Start() und Stop().
+/// Both hooks run on a dedicated thread with its own message loop. That way the whole system's
+/// input doesn't depend on the UI thread: even if WPF is busy, the callbacks return
+/// immediately. The hooks are only installed between Start() and Stop().
 /// </summary>
 public sealed class InputHookService : IDisposable
 {
     private const int VK_SHIFT = 0x10, VK_CONTROL = 0x11, VK_MENU = 0x12, VK_CAPITAL = 0x14;
     private const int VK_LWIN = 0x5B, VK_RWIN = 0x5C;
-    private const uint VK_PACKET = 0xE7; // per SendInput eingefügtes Unicode-Zeichen (z. B. Passwortmanager)
+    private const uint VK_PACKET = 0xE7; // Unicode character inserted via SendInput (e.g. password managers)
 
     private readonly uint _ownProcessId = (uint)Environment.ProcessId;
     private readonly object _sync = new();
 
-    // Delegates als Felder halten, sonst sammelt der GC sie ein, während Windows sie noch aufruft.
+    // Keep the delegates in fields, otherwise the GC collects them while Windows still calls them.
     private LowLevelHookProc? _mouseProc;
     private LowLevelHookProc? _keyboardProc;
     private IntPtr _mouseHook;
@@ -29,23 +29,23 @@ public sealed class InputHookService : IDisposable
     private Thread? _thread;
     private uint _threadId;
 
-    // Nur vom Hook-Thread benutzt -> keine Allokation pro Tastendruck nötig.
+    // Used only by the hook thread -> no allocation per key press needed.
     private readonly byte[] _keyState = new byte[256];
     private readonly char[] _charBuffer = new char[8];
 
     private int _receivedClicks;
     private int _ignoredOwnClicks;
 
-    /// <summary>Wird auf dem Hook-Thread ausgelöst. Abonnenten müssen sofort zurückkehren.</summary>
+    /// <summary>Raised on the hook thread. Subscribers must return immediately.</summary>
     public event Action<RawClick>? Clicked;
 
-    /// <summary>Wird auf dem Hook-Thread ausgelöst (nur Tastendrücke, keine Loslass-Ereignisse).</summary>
+    /// <summary>Raised on the hook thread (key presses only, no key-up events).</summary>
     public event Action<RawKey>? KeyPressed;
 
-    /// <summary>Diagnose: Anzahl gemeldeter Maustasten-Ereignisse seit Programmstart.</summary>
+    /// <summary>Diagnostics: number of reported mouse button events since startup.</summary>
     public int ReceivedClicks => Volatile.Read(ref _receivedClicks);
 
-    /// <summary>Diagnose: davon auf eigene Fenster (ignoriert).</summary>
+    /// <summary>Diagnostics: of those, on own windows (ignored).</summary>
     public int IgnoredOwnClicks => Volatile.Read(ref _ignoredOwnClicks);
 
     public bool IsRunning
@@ -53,7 +53,7 @@ public sealed class InputHookService : IDisposable
         get { lock (_sync) return _thread is not null; }
     }
 
-    /// <param name="includeKeyboard">Tastatur-Hook zusätzlich installieren.</param>
+    /// <param name="includeKeyboard">Also install the keyboard hook.</param>
     public void Start(bool includeKeyboard)
     {
         lock (_sync)
@@ -67,28 +67,28 @@ public sealed class InputHookService : IDisposable
             {
                 _threadId = GetCurrentThreadId();
 
-                // Message-Queue des Threads erzwingen, bevor jemand PostThreadMessage schickt.
+                // Force the thread's message queue before anyone sends PostThreadMessage.
                 PeekMessage(out _, IntPtr.Zero, 0, 0, PM_NOREMOVE);
 
                 IntPtr module = GetModuleHandle(null);
                 _mouseProc = MouseCallback;
                 _mouseHook = SetWindowsHookEx(WH_MOUSE_LL, _mouseProc, module, 0);
                 if (_mouseHook == IntPtr.Zero)
-                    startError = new Win32Exception(Marshal.GetLastWin32Error(), "Maus-Hook konnte nicht installiert werden.");
+                    startError = new Win32Exception(Marshal.GetLastWin32Error(), "The mouse hook could not be installed.");
 
                 if (startError is null && includeKeyboard)
                 {
                     _keyboardProc = KeyboardCallback;
                     _keyboardHook = SetWindowsHookEx(WH_KEYBOARD_LL, _keyboardProc, module, 0);
                     if (_keyboardHook == IntPtr.Zero)
-                        startError = new Win32Exception(Marshal.GetLastWin32Error(), "Tastatur-Hook konnte nicht installiert werden.");
+                        startError = new Win32Exception(Marshal.GetLastWin32Error(), "The keyboard hook could not be installed.");
                 }
 
                 ready.Set();
 
                 if (startError is null)
                 {
-                    // Low-Level-Hooks werden während GetMessage zugestellt.
+                    // Low-level hooks are delivered during GetMessage.
                     while (GetMessage(out _, IntPtr.Zero, 0, 0) > 0)
                     {
                     }
@@ -145,7 +145,7 @@ public sealed class InputHookService : IDisposable
                     IntPtr root = GetAncestor(WindowFromPoint(data.pt), GA_ROOT);
                     GetWindowThreadProcessId(root, out uint pid);
 
-                    // Eigene Anwendung und Aufnahme-Overlay ignorieren.
+                    // Ignore our own application and the recording overlay.
                     if (pid != _ownProcessId)
                     {
                         var button = message == WM_LBUTTONDOWN ? MouseButtonKind.Left : MouseButtonKind.Right;
@@ -158,7 +158,7 @@ public sealed class InputHookService : IDisposable
                 }
                 catch
                 {
-                    // Im Hook niemals eine Exception nach außen lassen.
+                    // Never let an exception escape from the hook.
                 }
             }
         }
@@ -179,13 +179,13 @@ public sealed class InputHookService : IDisposable
                     IntPtr foreground = GetForegroundWindow();
                     uint foregroundThread = GetWindowThreadProcessId(foreground, out uint pid);
 
-                    // Eingaben in StepTrail selbst nicht aufzeichnen.
+                    // Don't record input into StepTrail itself.
                     if (pid != _ownProcessId)
                         KeyPressed?.Invoke(Translate(data, foreground, foregroundThread));
                 }
                 catch
                 {
-                    // Im Hook niemals eine Exception nach außen lassen.
+                    // Never let an exception escape from the hook.
                 }
             }
         }
@@ -206,7 +206,7 @@ public sealed class InputHookService : IDisposable
 
         if (data.vkCode == VK_PACKET)
         {
-            // Unicode-Zeichen, das per SendInput(KEYEVENTF_UNICODE) eingefügt wurde: steckt im Scancode.
+            // Unicode character inserted via SendInput(KEYEVENTF_UNICODE): it's in the scan code.
             text = ((char)data.scanCode).ToString();
         }
         else if (!KeyNames.IsModifierKey(data.vkCode))
@@ -218,7 +218,7 @@ public sealed class InputHookService : IDisposable
             if ((GetKeyState(VK_CAPITAL) & 0x0001) != 0) _keyState[VK_CAPITAL] = 0x01;
 
             IntPtr layout = GetKeyboardLayout(foregroundThread);
-            // Flag 4: Tottasten-Zustand der Zielanwendung NICHT verändern (sonst funktionieren ^ und ´ dort nicht mehr).
+            // Flag 4: do NOT change the target application's dead-key state (otherwise ^ and ´ stop working there).
             int count = ToUnicodeEx(data.vkCode, data.scanCode, _keyState, _charBuffer, _charBuffer.Length,
                 TOUNICODE_NO_STATE_CHANGE, layout);
             if (count > 0)

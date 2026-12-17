@@ -3,8 +3,8 @@ using System.Diagnostics;
 namespace StepTrail.Services;
 
 /// <summary>
-/// Einfaches lokales Protokoll unter %LOCALAPPDATA%\StepTrail\logs\steptrail.log.
-/// Nicht vom Hook-Thread aus aufrufen (Datei-I/O)!
+/// Simple local log at %LOCALAPPDATA%\StepTrail\logs\steptrail.log.
+/// Don't call from the hook thread (file I/O)!
 /// </summary>
 public static class Log
 {
@@ -27,7 +27,7 @@ public static class Log
             lock (Sync)
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-                // Bei > 2 MB neu beginnen, damit die Datei nicht endlos wächst.
+                // Start over at > 2 MB so the file doesn't grow forever.
                 var info = new FileInfo(FilePath);
                 if (info.Exists && info.Length > 2 * 1024 * 1024) info.Delete();
                 File.AppendAllText(FilePath, line + Environment.NewLine);
@@ -35,7 +35,7 @@ public static class Log
         }
         catch
         {
-            // Protokollieren darf nie die App stören.
+            // Logging must never disturb the app.
         }
     }
 }

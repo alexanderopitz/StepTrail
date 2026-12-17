@@ -9,25 +9,25 @@ namespace StepTrail.Services;
 public sealed record RecordingResult(GuideProject Project, string Folder);
 
 /// <summary>
-/// Steuert eine Aufnahme. Pipeline in drei Stufen, damit Eingaben nie verzögert werden:
+/// Controls a recording. A three-stage pipeline so input is never delayed:
 ///
-///   Hook-Thread  ──(Channel 1)──▶  Capture-Task  ──(Channel 2)──▶  Verarbeitungs-Task
-///   nur kopieren                    Screenshot (BitBlt),             UIA-Ergebnis abwarten, Text,
-///                                   UIA-Abfrage starten,             Markierung, PNG, JSON
-///                                   Tasten zusammenfassen
+///   Hook thread  ──(channel 1)──▶  Capture task  ──(channel 2)──▶  Processing task
+///   copy only                       screenshot (BitBlt),             await UIA result, text,
+///                                   start UIA query,                 marker, PNG, JSON
+///                                   combine keys
 ///
-/// Alle Ereignisse (<see cref="StepAdded"/> usw.) kommen auf einem Hintergrund-Thread an.
+/// All events (<see cref="StepAdded"/> etc.) arrive on a background thread.
 /// </summary>
 public sealed class RecordingService : IDisposable
 {
-    // ---- Stufe 1: Ereignisse vom Hook ----
+    // ---- Stage 1: events from the hook ----
     private abstract record HookEvent;
     private sealed record ClickEvent(RawClick Click, bool IsDoubleClickUpgrade) : HookEvent;
     private sealed record KeyEvent(RawKey Key) : HookEvent;
-    /// <summary>Gesammelte Tastatureingaben jetzt als Schritt abschließen (Pause/Stopp).</summary>
+    /// <summary>Finish the collected keyboard input as a step now (pause/stop).</summary>
     private sealed record FlushEvent : HookEvent;
 
-    // ---- Stufe 2: Arbeit für die Verarbeitung ----
+    // ---- Stage 2: work for processing ----
     private abstract record WorkItem;
     private sealed record ClickWork(RawClick Click, CapturedFrame Frame, Task<UiElementInfo?> Element) : WorkItem;
     private sealed record DoubleClickUpgradeWork : WorkItem;
@@ -49,7 +49,7 @@ public sealed class RecordingService : IDisposable
     private Task? _processTask;
     private GuideProject? _project;
     private string? _folder;
-    private bool _lastQueuedWasLeftClick; // nur im Capture-Task benutzt
+    private bool _lastQueuedWasLeftClick; // used only in the capture task
 
     public RecordingService(InputHookService hook, ScreenCaptureService capture, UiAutomationService automation,
         ProjectStorage storage, SettingsService settings)
@@ -73,9 +73,9 @@ public sealed class RecordingService : IDisposable
     public event EventHandler<Exception>? Error;
 
     /// <summary>
-    /// Startet eine Aufnahme. Mit <paramref name="appendTo"/> und <paramref name="folder"/> werden neue Schritte
-    /// an eine vorhandene Anleitung angehängt („Weiter aufnehmen“); das Projektobjekt gehört dann dem Service
-    /// (der Aufrufer übergibt eine Kopie).
+    /// Starts a recording. With <paramref name="appendTo"/> and <paramref name="folder"/>, new steps are
+    /// appended to an existing guide ("Continue recording"); the project object then belongs to the service
+    /// (the caller passes a copy).
     /// </summary>
     public void Start(GuideProject? appendTo = null, string? folder = null)
     {
@@ -92,15 +92,15 @@ public sealed class RecordingService : IDisposable
             _folder = _storage.CreateSessionFolder(_settings.Current.GetEffectiveOutputFolder());
             _project = new GuideProject
             {
-                Title = $"Anleitung vom {DateTime.Now:dd.MM.yyyy HH:mm}",
+                Title = $"Guide from {DateTime.Now:yyyy-MM-dd HH:mm}",
                 CreatedAt = DateTime.Now,
             };
         }
 
-        // Mehrere Schreiber: Hook-Thread (Klicks/Tasten) und UI-Thread (Flush bei Pause/Stopp).
+        // Multiple writers: hook thread (clicks/keys) and UI thread (flush on pause/stop).
         _events = Channel.CreateUnbounded<HookEvent>(new UnboundedChannelOptions { SingleReader = true });
 
-        // Begrenzt, damit bei Klick-Salven nicht beliebig viele Bitmaps im Speicher landen.
+        // Bounded so bursts of clicks don't pile up any number of bitmaps in memory.
         _work = Channel.CreateBounded<WorkItem>(new BoundedChannelOptions(16)
         {
             SingleReader = true,
@@ -114,13 +114,13 @@ public sealed class RecordingService : IDisposable
 
         StartHook();
         SetState(RecordingState.Recording);
-        Log.Info($"Aufnahme gestartet: {_folder} (Tastatur: {_settings.Current.RecordKeyboard})");
+        Log.Info($"Recording started: {_folder} (keyboard: {_settings.Current.RecordKeyboard})");
     }
 
     public void Pause()
     {
         if (_state != RecordingState.Recording) return;
-        _hook.Stop(); // Hooks nur aktiv, solange wirklich aufgenommen wird
+        _hook.Stop(); // hooks are only active while actually recording
         SetState(RecordingState.Paused);
         _events?.Writer.TryWrite(new FlushEvent());
     }
@@ -137,7 +137,7 @@ public sealed class RecordingService : IDisposable
         if (_state == RecordingState.Idle || _project is null || _folder is null) return null;
 
         _hook.Stop();
-        _state = RecordingState.Idle; // weitere Hook-Ereignisse sofort verwerfen
+        _state = RecordingState.Idle; // discard further hook events immediately
         _events?.Writer.TryWrite(new FlushEvent());
         _events?.Writer.TryComplete();
 
@@ -146,8 +146,8 @@ public sealed class RecordingService : IDisposable
             if (_captureTask is not null) await _captureTask.ConfigureAwait(false);
             if (_processTask is not null) await _processTask.ConfigureAwait(false);
             _storage.Save(_project, _folder);
-            Log.Info($"Aufnahme beendet: {_project.Steps.Count} Schritte. Hook: {_hook.ReceivedClicks} Klicks empfangen, " +
-                     $"{_hook.IgnoredOwnClicks} auf eigene Fenster ignoriert.");
+            Log.Info($"Recording finished: {_project.Steps.Count} steps. Hook: {_hook.ReceivedClicks} clicks received, " +
+                     $"{_hook.IgnoredOwnClicks} on own windows ignored.");
         }
         finally
         {
@@ -163,8 +163,8 @@ public sealed class RecordingService : IDisposable
         _hook.Start(includeKeyboard: _settings.Current.RecordKeyboard);
     }
 
-    // ------------------------------------------------------------ Hook-Thread
-    // Nur klassifizieren und in die Queue schreiben – keine I/O, kein UIA, kein Logging.
+    // ------------------------------------------------------------ Hook thread
+    // Only classify and write to the queue – no I/O, no UIA, no logging.
 
     private void OnHookClicked(RawClick click)
     {
@@ -179,7 +179,7 @@ public sealed class RecordingService : IDisposable
         _events?.Writer.TryWrite(new KeyEvent(key));
     }
 
-    // ------------------------------------------------------------ Stufe 2: Capture
+    // ------------------------------------------------------------ Stage 2: capture
 
     private async Task CaptureLoopAsync()
     {
@@ -221,13 +221,13 @@ public sealed class RecordingService : IDisposable
     private async Task HandleClickAsync(ClickEvent ev, ChannelWriter<WorkItem> writer)
     {
         var click = ev.Click;
-        Log.Info($"Klick {click.Button} bei {click.X},{click.Y} (Doppelklick-Aufwertung: {ev.IsDoubleClickUpgrade})");
+        Log.Info($"Click {click.Button} at {click.X},{click.Y} (double-click upgrade: {ev.IsDoubleClickUpgrade})");
 
-        // Getippter Text vor diesem Klick wird zu einem eigenen Schritt (Screenshot zeigt den eingegebenen Text).
+        // Text typed before this click becomes a step of its own (the screenshot shows the typed text).
         bool hadKeyboard = await FlushKeyboardAsync(writer).ConfigureAwait(false);
 
-        // Zweiter Klick eines Doppelklicks: vorherigen Schritt aufwerten statt neuen anlegen –
-        // aber nur, wenn der vorherige Schritt wirklich ein Linksklick war.
+        // Second click of a double click: upgrade the previous step instead of creating a new one –
+        // but only if the previous step really was a left click.
         if (ev.IsDoubleClickUpgrade && !hadKeyboard && _lastQueuedWasLeftClick)
         {
             _lastQueuedWasLeftClick = false;
@@ -235,14 +235,14 @@ public sealed class RecordingService : IDisposable
             return;
         }
 
-        // UIA-Abfrage zuerst starten (läuft parallel), denn das Element kann nach dem Klick verschwinden (Menüs).
+        // Start the UIA query first (runs in parallel), since the element can disappear after the click (menus).
         var elementTask = _automation.GetElementAtAsync(click.X, click.Y);
         var frame = _capture.Capture(click, _settings.Current.CaptureMode);
         _lastQueuedWasLeftClick = click.Button == MouseButtonKind.Left;
         await writer.WriteAsync(new ClickWork(click, frame, elementTask)).ConfigureAwait(false);
     }
 
-    /// <returns>true, wenn ein Tastatur-Schritt erzeugt wurde.</returns>
+    /// <returns>true if a keyboard step was created.</returns>
     private async Task<bool> FlushKeyboardAsync(ChannelWriter<WorkItem> writer)
     {
         var burst = _keyboard.TakeBurst();
@@ -263,7 +263,7 @@ public sealed class RecordingService : IDisposable
         return true;
     }
 
-    // ------------------------------------------------------------ Stufe 3: Verarbeitung
+    // ------------------------------------------------------------ Stage 3: processing
 
     private async Task ProcessLoopAsync()
     {
@@ -340,7 +340,7 @@ public sealed class RecordingService : IDisposable
             KeySegment segment;
             if (focus is null)
             {
-                // Feld nicht prüfbar (Timeout/Fehler): lieber nichts speichern als versehentlich ein Passwort.
+                // Field can't be checked (timeout/error): better store nothing than accidentally a password.
                 segment = new KeySegment { Kind = KeySegmentKind.Hidden };
             }
             else if (focus.IsPassword)
@@ -357,7 +357,7 @@ public sealed class RecordingService : IDisposable
                 };
             }
 
-            draft.Text.Clear(); // Eingaben nicht länger als nötig im Speicher halten
+            draft.Text.Clear(); // don't keep input in memory longer than needed
             segments.Add(segment);
         }
 
@@ -403,7 +403,7 @@ public sealed class RecordingService : IDisposable
         StepUpdated?.Invoke(this, last);
     }
 
-    // ------------------------------------------------------------ Helfer
+    // ------------------------------------------------------------ Helpers
 
     private StepData NewStep(CapturedFrame frame, DateTime timestamp)
     {
@@ -416,7 +416,7 @@ public sealed class RecordingService : IDisposable
             WindowTitle = frame.WindowTitle,
             ProcessName = GetProcessName(frame.ProcessId),
         };
-        // Dateinamen über die Id, damit späteres Umsortieren keine Umbenennungen erfordert.
+        // File names by id so later reordering doesn't require renaming.
         step.ImageFile = $"{ProjectStorage.ImagesFolderName}/{step.Id:N}.png";
         step.PreviewFile = $"{ProjectStorage.ImagesFolderName}/{step.Id:N}_preview.png";
         return step;
@@ -437,7 +437,7 @@ public sealed class RecordingService : IDisposable
         StepAdded?.Invoke(this, step);
     }
 
-    /// <summary>Eigene (einstellbare) Hotkeys landen nicht als Tastendruck in der Anleitung.</summary>
+    /// <summary>Our own (configurable) hotkeys don't end up as key presses in the guide.</summary>
     private bool IsOwnHotkey(string shortcut)
     {
         var s = _settings.Current;
@@ -454,8 +454,8 @@ public sealed class RecordingService : IDisposable
         screen is null ? null : new PixelRect(screen.X - frame.Bounds.Left, screen.Y - frame.Bounds.Top, screen.Width, screen.Height);
 
     /// <summary>
-    /// Ein Element-Rechteck taugt nur dann als Markierung, wenn es klein genug ist (kein ganzes Fenster),
-    /// im Bild liegt und – bei Klicks – die Klickstelle enthält.
+    /// An element rectangle is only usable as a marker if it is small enough (not a whole window),
+    /// lies inside the image and – for clicks – contains the click point.
     /// </summary>
     private static bool IsUsefulHighlight(PixelRect r, CapturedFrame frame, int? clickX, int? clickY)
     {
@@ -474,7 +474,7 @@ public sealed class RecordingService : IDisposable
         return true;
     }
 
-    /// <summary>Zwischenstand nach jedem Schritt sichern, damit bei einem Absturz nichts verloren geht.</summary>
+    /// <summary>Save the intermediate state after every step so nothing is lost in a crash.</summary>
     private void SaveProjectSafely()
     {
         try
@@ -483,7 +483,7 @@ public sealed class RecordingService : IDisposable
         }
         catch (Exception ex)
         {
-            Log.Error("Zwischenspeichern fehlgeschlagen", ex);
+            Log.Error("Saving the intermediate state failed", ex);
         }
     }
 
@@ -499,7 +499,7 @@ public sealed class RecordingService : IDisposable
 
     private static Bitmap LoadBitmapWithoutLock(string path)
     {
-        // GDI+ sperrt Dateien, solange die Bitmap lebt – daher über eine Kopie im Speicher.
+        // GDI+ locks files while the bitmap lives – hence via a copy in memory.
         using var stream = new MemoryStream(File.ReadAllBytes(path));
         using var temp = new Bitmap(stream);
         return new Bitmap(temp);
@@ -523,7 +523,7 @@ public sealed class RecordingService : IDisposable
 
     private void ReportError(Exception ex)
     {
-        Log.Error("Fehler in der Aufnahme-Pipeline", ex);
+        Log.Error("Error in the recording pipeline", ex);
         Error?.Invoke(this, ex);
     }
 
@@ -540,7 +540,7 @@ public sealed class RecordingService : IDisposable
         _hook.Stop();
         if (_state != RecordingState.Idle)
         {
-            // Beim Beenden der App: Zwischenstand speichern, ohne auf ausstehende Bilder zu warten.
+            // When the app exits: save the intermediate state without waiting for pending images.
             _events?.Writer.TryComplete();
             if (_project is not null && _folder is not null) SaveProjectSafely();
         }

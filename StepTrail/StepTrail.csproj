@@ -10,35 +10,37 @@
     <AssemblyName>StepTrail</AssemblyName>
     <Version>1.0.0</Version>
     <Product>StepTrail</Product>
-    <Description>Schritt-für-Schritt-Anleitungen per Mausklick</Description>
-    <Copyright>© 2026</Copyright>
+    <Description>Step-by-step guides from your mouse clicks</Description>
+    <Copyright>© 2026 Alexander Opitz – GNU GPL v3 or later</Copyright>
     <ApplicationIcon>Assets/StepTrail.ico</ApplicationIcon>
-    <!-- Per-Monitor-DPI-Awareness V2 + asInvoker (keine Adminrechte) -->
+    <!-- Per-monitor DPI awareness V2 + asInvoker (no admin rights) -->
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <SatelliteResourceLanguages>de;en</SatelliteResourceLanguages>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- WPF's Fluent theme (Application.ThemeMode) is still marked experimental in .NET 10. -->
+    <NoWarn>$(NoWarn);WPF0001</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- MIT-Lizenz: Source-Generatoren für ObservableObject/RelayCommand (MVVM) -->
+    <!-- MIT license: source generators for ObservableObject/RelayCommand (MVVM) -->
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-    <!-- MIT-Lizenz: offizielles Microsoft-SDK zum Erzeugen von Word-Dateien (.docx), ohne installiertes Office -->
+    <!-- MIT license: Microsoft's official SDK for creating Word files (.docx) without Office installed -->
     <PackageReference Include="DocumentFormat.OpenXml" Version="3.5.1" />
-    <!-- MIT-Lizenz: UI Automation 3 (COM) mit Timeouts; erkennt Elemente auch in Chrome/Edge/WinUI zuverlässiger
-         als das alte System.Windows.Automation -->
+    <!-- MIT license: UI Automation 3 (COM) with timeouts; detects elements in Chrome/Edge/WinUI more reliably
+         than the old System.Windows.Automation -->
     <PackageReference Include="FlaUI.UIA3" Version="5.0.0" />
-    <!-- MIT-Lizenz: PDF-Erzeugung (echter, durchsuchbarer Text, eingebettete Schrift-Teilmengen).
-         Bewusst nicht PDFsharp/MigraDoc: aktuelle Versionen stehen unter AGPL-3.0. -->
+    <!-- MIT license: PDF generation (real, searchable text, embedded font subsets).
+         Deliberately not PDFsharp/MigraDoc: current versions are AGPL-3.0. -->
     <PackageReference Include="SkiaSharp" Version="4.159.0" />
   </ItemGroup>
 
   <ItemGroup>
-    <!-- GitHub-Repository („Besitzer/Name“), in dessen Releases die App nach Updates sucht.
-         Muss öffentlich sein. Leer = Benutzer trägt es in den Einstellungen ein. -->
+    <!-- GitHub repository ("owner/name") whose releases the app checks for updates.
+         Must be public. Empty = the user enters it in the settings. -->
     <AssemblyMetadata Include="UpdateRepository" Value="alexanderopitz/StepTrail" />
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Fenster-Icon (pack://-Ressource) und Lizenztexte der Abhängigkeiten im Ausgabeordner -->
+    <!-- Window icon (pack:// resource) and license texts of the dependencies in the output folder -->
     <Resource Include="Assets/StepTrail.ico" />
     <None Include="THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>

@@ -4,7 +4,7 @@ using System.Windows.Data;
 
 namespace StepTrail.Views;
 
-/// <summary>null → Collapsed, sonst Visible.</summary>
+/// <summary>null → Collapsed, otherwise Visible.</summary>
 public sealed class NullToVisibilityConverter : IValueConverter
 {
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
@@ -14,7 +14,7 @@ public sealed class NullToVisibilityConverter : IValueConverter
         throw new NotSupportedException();
 }
 
-/// <summary>Enum-Wert == ConverterParameter → true. Für Werkzeug-Umschalter (RadioButtons).</summary>
+/// <summary>Enum value == ConverterParameter → true. For tool toggles (radio buttons).</summary>
 public sealed class EnumEqualsConverter : IValueConverter
 {
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
@@ -24,7 +24,7 @@ public sealed class EnumEqualsConverter : IValueConverter
         value is true && parameter is string name ? Enum.Parse(targetType, name) : Binding.DoNothing;
 }
 
-/// <summary>Nicht leerer String → Visible (für Platzhaltertexte), sonst Collapsed.</summary>
+/// <summary>Non-empty string → Visible (for placeholder texts), otherwise Collapsed.</summary>
 public sealed class NonEmptyToVisibilityConverter : IValueConverter
 {
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>

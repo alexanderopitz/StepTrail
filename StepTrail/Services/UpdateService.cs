@@ -8,7 +8,7 @@ using System.Text.RegularExpressions;
 
 namespace StepTrail.Services;
 
-/// <summary>Eine neuere Version, gefunden im neuesten GitHub-Release.</summary>
+/// <summary>A newer version, found in the latest GitHub release.</summary>
 public sealed record UpdateInfo(
     Version Version,
     string Notes,
@@ -19,21 +19,21 @@ public sealed record UpdateInfo(
     string ReleasePageUrl);
 
 /// <summary>
-/// Sucht im neuesten Release eines (öffentlichen) GitHub-Repositorys nach einem neueren Setup
-/// (<c>StepTrail-Setup-x.y.z.exe</c>), lädt es herunter, prüft es und startet die stille Installation.
+/// Looks in the latest release of a (public) GitHub repository for a newer setup
+/// (<c>StepTrail-Setup-x.y.z.exe</c>), downloads it, verifies it and starts the silent installation.
 ///
-/// Es wird nur die öffentliche GitHub-API abgefragt – ohne Zugangsdaten und ohne Daten über den Benutzer.
+/// Only the public GitHub API is queried – without credentials and without any data about the user.
 /// </summary>
 public static partial class UpdateService
 {
-    /// <summary>Kennzeichen für das Setup: wartet, bis StepTrail beendet ist, und startet es danach neu.</summary>
+    /// <summary>Flag for the setup: wait until StepTrail has exited, then restart it.</summary>
     public const string UpdateSwitch = "/STEPTRAILUPDATE";
 
-    // Erst bei Bedarf erzeugen: CreateClient braucht CurrentVersion (statische Felder starten in Deklarationsreihenfolge).
+    // Create on demand: CreateClient needs CurrentVersion (static fields initialize in declaration order).
     private static readonly Lazy<HttpClient> LazyHttp = new(CreateClient);
     private static HttpClient Http => LazyHttp.Value;
 
-    /// <summary>Standard-Repository aus der .csproj (&lt;AssemblyMetadata Include="UpdateRepository" …&gt;).</summary>
+    /// <summary>Default repository from the .csproj (&lt;AssemblyMetadata Include="UpdateRepository" …&gt;).</summary>
     public static string DefaultRepository { get; } =
         typeof(UpdateService).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
             .FirstOrDefault(a => a.Key == "UpdateRepository")?.Value ?? string.Empty;
@@ -47,7 +47,7 @@ public static partial class UpdateService
     [GeneratedRegex(@"^StepTrail-Setup-[0-9.]+\.exe$", RegexOptions.IgnoreCase)]
     private static partial Regex SetupAssetPattern();
 
-    /// <summary>„besitzer/name“ – auch eine eingefügte GitHub-Adresse wird akzeptiert.</summary>
+    /// <summary>"owner/name" – a pasted GitHub URL is accepted too.</summary>
     public static string? NormalizeRepository(string? input)
     {
         if (string.IsNullOrWhiteSpace(input)) return null;
@@ -59,18 +59,18 @@ public static partial class UpdateService
         return RepositoryPattern().IsMatch(repo) ? repo : null;
     }
 
-    /// <summary>Neuere Version oder null, wenn die installierte aktuell ist.</summary>
+    /// <summary>Newer version, or null if the installed one is current.</summary>
     public static async Task<UpdateInfo?> CheckAsync(string repository, CancellationToken ct = default)
     {
         string repo = NormalizeRepository(repository)
-                      ?? throw new ArgumentException("Bitte das GitHub-Repository als „Besitzer/Name“ angeben.");
+                      ?? throw new ArgumentException("Enter the GitHub repository as \"owner/name\".");
 
         using var response = await Http.GetAsync($"https://api.github.com/repos/{repo}/releases/latest", ct).ConfigureAwait(false);
         if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
             throw new InvalidOperationException(
-                $"Im Repository „{repo}“ wurde kein veröffentlichtes Release gefunden (oder das Repository ist privat).");
+                $"No published release was found in the repository \"{repo}\" (or the repository is private).");
         if ((int)response.StatusCode == 403)
-            throw new InvalidOperationException("GitHub hat die Anfrage vorübergehend begrenzt. Bitte später erneut versuchen.");
+            throw new InvalidOperationException("GitHub is temporarily rate-limiting requests. Try again later.");
         response.EnsureSuccessStatusCode();
 
         await using var stream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
@@ -79,7 +79,7 @@ public static partial class UpdateService
 
         string tag = root.GetProperty("tag_name").GetString() ?? string.Empty;
         if (!TryParseVersion(tag, out var latest))
-            throw new InvalidOperationException($"Die Versionsnummer des Releases („{tag}“) ist ungültig, erwartet z. B. „v1.2.0“.");
+            throw new InvalidOperationException($"The release's version number (\"{tag}\") is invalid; expected something like \"v1.2.0\".");
         if (latest <= CurrentVersion) return null;
 
         foreach (var asset in root.GetProperty("assets").EnumerateArray())
@@ -90,7 +90,7 @@ public static partial class UpdateService
             string url = asset.GetProperty("browser_download_url").GetString() ?? string.Empty;
             if (!url.StartsWith($"https://github.com/{repo}/releases/download/", StringComparison.OrdinalIgnoreCase)) continue;
 
-            // GitHub liefert seit 2025 eine SHA-256-Prüfsumme je Datei („sha256:…“).
+            // Since 2025, GitHub provides a SHA-256 checksum per file ("sha256:…").
             string? sha = asset.TryGetProperty("digest", out var d) && d.GetString() is { } digest
                           && digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase)
                 ? digest[7..]
@@ -107,10 +107,10 @@ public static partial class UpdateService
         }
 
         throw new InvalidOperationException(
-            $"Das Release {tag} enthält keine Setup-Datei „StepTrail-Setup-{latest}.exe“.");
+            $"Release {tag} doesn't contain a setup file \"StepTrail-Setup-{latest}.exe\".");
     }
 
-    /// <summary>Setup in einen eigenen Temp-Ordner laden und prüfen. Liefert den Dateipfad.</summary>
+    /// <summary>Download the setup into its own temp folder and verify it. Returns the file path.</summary>
     public static async Task<string> DownloadAsync(UpdateInfo update, IProgress<double>? progress, CancellationToken ct = default)
     {
         string folder = Path.Combine(Path.GetTempPath(), "StepTrail-Update");
@@ -136,7 +136,7 @@ public static partial class UpdateService
 
         long length = new FileInfo(target).Length;
         if (update.Size > 0 && length != update.Size)
-            throw new InvalidDataException("Der Download ist unvollständig. Bitte erneut versuchen.");
+            throw new InvalidDataException("The download is incomplete. Try again.");
 
         if (update.Sha256 is not null)
         {
@@ -146,7 +146,7 @@ public static partial class UpdateService
             if (!hash.Equals(update.Sha256, StringComparison.OrdinalIgnoreCase))
             {
                 File.Delete(target);
-                throw new InvalidDataException("Die Prüfsumme des Downloads stimmt nicht. Die Datei wurde verworfen.");
+                throw new InvalidDataException("The download's checksum doesn't match. The file was discarded.");
             }
         }
 
@@ -154,8 +154,8 @@ public static partial class UpdateService
     }
 
     /// <summary>
-    /// Setup still starten. Es wartet, bis StepTrail beendet ist (Mutex), installiert über die vorhandene Version
-    /// (gleiche Aufgaben wie bei der Erstinstallation) und startet StepTrail danach wieder.
+    /// Start the setup silently. It waits until StepTrail has exited (mutex), installs over the existing version
+    /// (same tasks as the first installation) and then starts StepTrail again.
     /// </summary>
     public static void LaunchInstaller(string setupPath)
     {
@@ -183,7 +183,7 @@ public static partial class UpdateService
     private static HttpClient CreateClient()
     {
         var client = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
-        // GitHub verlangt einen User-Agent; bewusst ohne Benutzer- oder Rechnerangaben.
+        // GitHub requires a User-Agent; deliberately without user or machine details.
         client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("StepTrail-Updater", CurrentVersion.ToString()));
         client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
         client.DefaultRequestHeaders.Add("X-GitHub-Api-Version", "2022-11-28");

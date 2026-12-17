@@ -1,9 +1,9 @@
 namespace StepTrail.Services;
 
 /// <summary>
-/// Rückgängig/Wiederholen über Schnappschüsse des Projekts (kompaktes JSON).
-/// Die Bilder selbst ändern sich beim Bearbeiten nie (alles sind Daten), daher sind die
-/// Schnappschüsse klein und das Verfahren robust: jede Änderung ist automatisch rückgängig machbar.
+/// Undo/redo via snapshots of the project (compact JSON).
+/// The images themselves never change while editing (everything is data), so the
+/// snapshots are small and the approach is robust: every change can be undone automatically.
 /// </summary>
 public sealed class UndoHistory
 {
@@ -17,8 +17,8 @@ public sealed class UndoHistory
     public bool CanRedo => _redo.Count > 0;
 
     /// <summary>
-    /// Merkt sich den Zustand vor einer Änderung. Folgeänderungen mit demselben <paramref name="mergeKey"/>
-    /// (z. B. Tippen im selben Textfeld, Ziehen am selben Regler) werden zu einem Schritt zusammengefasst.
+    /// Remembers the state before a change. Follow-up changes with the same <paramref name="mergeKey"/>
+    /// (e.g. typing in the same text box, dragging the same slider) are combined into one step.
     /// </summary>
     public void Record(string stateBefore, string? mergeKey)
     {

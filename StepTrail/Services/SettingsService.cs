@@ -4,7 +4,7 @@ using StepTrail.Models;
 
 namespace StepTrail.Services;
 
-/// <summary>Lädt/speichert <see cref="AppSettings"/> lokal unter %APPDATA%\StepTrail.</summary>
+/// <summary>Loads/saves <see cref="AppSettings"/> locally in %APPDATA%\StepTrail.</summary>
 public sealed class SettingsService
 {
     private readonly string _filePath = Path.Combine(
@@ -24,8 +24,8 @@ public sealed class SettingsService
         }
         catch (Exception ex)
         {
-            // Defekte Einstellungsdatei: mit Standardwerten weitermachen.
-            Debug.WriteLine($"Einstellungen konnten nicht geladen werden: {ex}");
+            // Broken settings file: continue with defaults.
+            Debug.WriteLine($"Settings could not be loaded: {ex}");
             Current = new AppSettings();
         }
     }
@@ -40,7 +40,7 @@ public sealed class SettingsService
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"Einstellungen konnten nicht gespeichert werden: {ex}");
+            Debug.WriteLine($"Settings could not be saved: {ex}");
         }
     }
 }

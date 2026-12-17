@@ -1,15 +1,15 @@
 ﻿namespace StepTrail.Models;
 
-/// <summary>Ganzzahliger Punkt in Bildpixeln.</summary>
+/// <summary>Integer point in image pixels.</summary>
 public sealed record PixelPoint(int X, int Y);
 
-/// <summary>Rechteck in physischen Pixeln (Bild- oder Bildschirmkoordinaten, siehe Verwendung).</summary>
+/// <summary>Rectangle in physical pixels (image or screen coordinates, see usage).</summary>
 public sealed record PixelRect(int X, int Y, int Width, int Height);
 
 /// <summary>
-/// Die Klickmarkierung. Wird nicht in das Originalbild eingebrannt, sondern als Daten gespeichert,
-/// damit sie im Editor (Phase 3) verschoben und geändert werden kann.
-/// Koordinaten sind Bildpixel des Screenshots.
+/// The click marker. It is not burned into the original image but stored as data
+/// so it can be moved and changed in the editor.
+/// Coordinates are image pixels of the screenshot.
 /// </summary>
 public sealed class MarkerData
 {
@@ -21,7 +21,7 @@ public sealed class MarkerData
     public double Width { get; set; }
     public double Height { get; set; }
 
-    /// <summary>Rechteck um ein Element (Bildkoordinaten), leicht vergrößert.</summary>
+    /// <summary>Rectangle around an element (image coordinates), slightly enlarged.</summary>
     public static MarkerData AroundRect(PixelRect rect, string color, double thickness, int padding = 4) => new()
     {
         Shape = MarkerShape.Rectangle,
@@ -45,7 +45,7 @@ public sealed class MarkerData
     };
 }
 
-/// <summary>Ein Schritt der Anleitung, so wie er in project.json steht.</summary>
+/// <summary>A step of the guide as stored in project.json.</summary>
 public sealed class StepData
 {
     public Guid Id { get; set; } = Guid.NewGuid();
@@ -56,19 +56,19 @@ public sealed class StepData
     public string Text { get; set; } = string.Empty;
     public string Notes { get; set; } = string.Empty;
 
-    /// <summary>Originalscreenshot ohne Markierung, relativ zum Projektordner.</summary>
+    /// <summary>Original screenshot without marker, relative to the project folder.</summary>
     public string ImageFile { get; set; } = string.Empty;
 
-    /// <summary>Vorschaubild mit eingezeichneter Markierung, relativ zum Projektordner.</summary>
+    /// <summary>Preview image with the marker drawn in, relative to the project folder.</summary>
     public string PreviewFile { get; set; } = string.Empty;
 
     public int ImageWidth { get; set; }
     public int ImageHeight { get; set; }
 
-    /// <summary>Klickstelle in Bildpixeln.</summary>
+    /// <summary>Click point in image pixels.</summary>
     public PixelPoint? ClickPoint { get; set; }
 
-    /// <summary>Aufgenommener Bereich in Bildschirmpixeln (virtueller Desktop).</summary>
+    /// <summary>Captured area in screen pixels (virtual desktop).</summary>
     public PixelRect? ScreenBounds { get; set; }
 
     public MarkerData? Marker { get; set; }
@@ -76,24 +76,24 @@ public sealed class StepData
     public string WindowTitle { get; set; } = string.Empty;
     public string ProcessName { get; set; } = string.Empty;
 
-    /// <summary>Per UI Automation ermitteltes Element (angeklickt bzw. bei Eingaben fokussiert).</summary>
+    /// <summary>Element found via UI Automation (clicked, or focused for input).</summary>
     public UiElementInfo? Element { get; set; }
 
-    /// <summary>Nur bei <see cref="StepKind.KeyboardInput"/>: die zusammengefassten Eingaben.</summary>
+    /// <summary>Only for <see cref="StepKind.KeyboardInput"/>: the combined input.</summary>
     public List<KeySegment>? KeySegments { get; set; }
 
-    /// <summary>Zuschnitt in Bildpixeln; null = ganzes Bild. Das Original bleibt unverändert.</summary>
+    /// <summary>Crop in image pixels; null = whole image. The original stays unchanged.</summary>
     public PixelRect? Crop { get; set; }
 
-    /// <summary>Pfeile, Rechtecke, Texte, Verpixelungen – als Daten, damit sie editierbar bleiben.</summary>
+    /// <summary>Arrows, rectangles, texts, pixelations – as data so they stay editable.</summary>
     public List<Annotation> Annotations { get; set; } = [];
 }
 
 /// <summary>
-/// Eine Bildanmerkung in Bildpixeln.
-/// Pfeil: Start = (X, Y), Ende = (X + Width, Y + Height) – Width/Height dürfen negativ sein.
-/// Text: (X, Y) ist die linke obere Ecke, die Größe ergibt sich aus Text und Schriftgröße.
-/// Alle anderen: normales Rechteck.
+/// An image annotation in image pixels.
+/// Arrow: start = (X, Y), end = (X + Width, Y + Height) – Width/Height may be negative.
+/// Text: (X, Y) is the top-left corner, the size follows from text and font size.
+/// All others: a normal rectangle.
 /// </summary>
 public sealed class Annotation
 {
@@ -109,7 +109,7 @@ public sealed class Annotation
     public double FontSize { get; set; } = 28;
 }
 
-/// <summary>Wurzelobjekt von project.json.</summary>
+/// <summary>Root object of project.json.</summary>
 public sealed class GuideProject
 {
     public int FormatVersion { get; set; } = 1;

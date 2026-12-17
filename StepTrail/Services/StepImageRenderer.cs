@@ -8,8 +8,8 @@ using StepTrail.Models;
 namespace StepTrail.Services;
 
 /// <summary>
-/// Erzeugt das fertige Schrittbild aus Originalscreenshot + Daten (Verpixelung, Anmerkungen,
-/// Markierung, Zuschnitt). Grundlage für Vorschaubilder und später für alle Exporte.
+/// Produces the finished step image from the original screenshot + data (pixelation, annotations,
+/// marker, crop). The basis for previews and all exports.
 /// </summary>
 public static class StepImageRenderer
 {
@@ -20,14 +20,14 @@ public static class StepImageRenderer
         {
             g.DrawImageUnscaled(source, 0, 0);
 
-            // 1. Schwärzen/Verpixeln zuerst: betrifft den Bildinhalt, Pfeile etc. liegen darüber.
+            // 1. Black out/pixelate first: affects the image content, arrows etc. lie on top.
             foreach (var a in step.Annotations)
             {
                 if (a.Kind == AnnotationKind.Pixelate) DrawPixelate(g, source, a);
                 else if (a.Kind == AnnotationKind.Blackout) DrawBlackout(g, source, a);
             }
 
-            // 2. Übrige Anmerkungen in ihrer Reihenfolge
+            // 2. Remaining annotations in their order
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
             foreach (var a in step.Annotations)
@@ -40,12 +40,12 @@ public static class StepImageRenderer
                 }
             }
 
-            // 3. Klickmarkierung obenauf
+            // 3. Click marker on top
             if (step.Marker is not null)
                 MarkerRenderer.Draw(g, step.Marker, step.Kind, step.ClickPoint);
         }
 
-        // 4. Zuschnitt
+        // 4. Crop
         var crop = step.Crop is { } c ? AnnotationGeometry.ClipToImage(c.X, c.Y, c.Width, c.Height, full.Width, full.Height) : null;
         if (crop is null || (crop.Width == full.Width && crop.Height == full.Height)) return full;
 
@@ -57,7 +57,7 @@ public static class StepImageRenderer
     {
         var r = AnnotationGeometry.ClipToImage(a.X, a.Y, a.Width, a.Height, source.Width, source.Height);
         if (r is null) return;
-        // Deckend, damit nichts durchscheint – Alphawert der Farbe wird bewusst ignoriert.
+        // Opaque so nothing shows through – the color's alpha is deliberately ignored.
         var color = Color.FromArgb(255, MarkerRenderer.ParseColor(a.Color, Color.Black));
         using var brush = new SolidBrush(color);
         g.FillRectangle(brush, r.X, r.Y, r.Width, r.Height);
@@ -68,7 +68,7 @@ public static class StepImageRenderer
         var r = AnnotationGeometry.ClipToImage(a.X, a.Y, a.Width, a.Height, source.Width, source.Height);
         if (r is null) return;
 
-        // Immer aus dem Original rechnen (nicht aus bereits bemaltem Bild).
+        // Always compute from the original (not from an already painted image).
         var data = source.LockBits(new Rectangle(r.X, r.Y, r.Width, r.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
         byte[] buffer;
         try
@@ -135,7 +135,7 @@ public static class StepImageRenderer
         using var format = (StringFormat)StringFormat.GenericTypographic.Clone();
         format.FormatFlags |= StringFormatFlags.MeasureTrailingSpaces;
         var measured = g.MeasureString(a.Text, font, PointF.Empty, format);
-        // GenericTypographic misst knapp; Zeilenhöhe wie in WPF (≈ 1,33 × Schriftgröße) verwenden.
+        // GenericTypographic measures tightly; use the line height as in WPF (≈ 1.33 × font size).
         int lines = a.Text.Split('\n').Length;
         float height = Math.Max(measured.Height, lines * size * 1.33f);
 

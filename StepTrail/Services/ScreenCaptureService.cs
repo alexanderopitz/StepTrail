@@ -6,12 +6,12 @@ using static StepTrail.Interop.NativeMethods;
 
 namespace StepTrail.Services;
 
-/// <summary>Ein aufgenommener Screenshot samt Kontext. Muss disposed werden (GDI-Bitmap).</summary>
+/// <summary>A captured screenshot with context. Must be disposed (GDI bitmap).</summary>
 internal sealed class CapturedFrame(Bitmap image, RECT bounds, string windowTitle, uint processId) : IDisposable
 {
     public Bitmap Image { get; } = image;
 
-    /// <summary>Aufgenommener Bereich in Bildschirmpixeln.</summary>
+    /// <summary>Captured area in screen pixels.</summary>
     public RECT Bounds { get; } = bounds;
 
     public string WindowTitle { get; } = windowTitle;
@@ -21,17 +21,17 @@ internal sealed class CapturedFrame(Bitmap image, RECT bounds, string windowTitl
 }
 
 /// <summary>
-/// Erstellt Screenshots per GDI (BitBlt). Fenster mit WDA_EXCLUDEFROMCAPTURE
-/// (unser Aufnahme-Overlay) erscheinen dabei nicht im Bild.
+/// Takes screenshots via GDI (BitBlt). Windows with WDA_EXCLUDEFROMCAPTURE
+/// (our recording overlay) don't appear in the image.
 /// </summary>
 public sealed class ScreenCaptureService
 {
-    /// <summary>Screenshot zu einem Klick: Monitor unter dem Klick bzw. angeklicktes Fenster.</summary>
+    /// <summary>Screenshot for a click: the monitor under the click or the clicked window.</summary>
     internal CapturedFrame Capture(RawClick click, CaptureMode mode) => Capture(click.X, click.Y, click.RootWindow, mode);
 
     /// <summary>
-    /// Screenshot zu einem Fenster ohne Klickpunkt (Tastatureingaben): Monitor, auf dem das Fenster
-    /// überwiegend liegt, bzw. das Fenster selbst.
+    /// Screenshot for a window without a click point (keyboard input): the monitor the window
+    /// mostly lies on, or the window itself.
     /// </summary>
     internal CapturedFrame CaptureForWindow(IntPtr window, CaptureMode mode)
     {
@@ -77,14 +77,14 @@ public sealed class ScreenCaptureService
     }
 
     /// <summary>
-    /// BitBlt direkt über GDI. Graphics.CopyFromScreen lehnt die Kombination
-    /// SourceCopy | CaptureBlt mit einer Enum-Prüfung ab, deshalb der eigene Aufruf.
-    /// CAPTUREBLT nimmt auch Layered Windows (Menüs, Tooltips) mit auf.
+    /// BitBlt directly via GDI. Graphics.CopyFromScreen rejects the combination
+    /// SourceCopy | CaptureBlt with an enum check, hence the own call.
+    /// CAPTUREBLT also includes layered windows (menus, tooltips).
     /// </summary>
     private static void CopyFromScreen(Bitmap target, RECT bounds)
     {
         IntPtr screenDc = GetDC(IntPtr.Zero);
-        if (screenDc == IntPtr.Zero) throw new InvalidOperationException("Bildschirm-DC nicht verfügbar.");
+        if (screenDc == IntPtr.Zero) throw new InvalidOperationException("Screen DC not available.");
         try
         {
             using var g = Graphics.FromImage(target);
@@ -92,7 +92,7 @@ public sealed class ScreenCaptureService
             try
             {
                 if (!BitBlt(targetDc, 0, 0, bounds.Width, bounds.Height, screenDc, bounds.Left, bounds.Top, SRCCOPY | CAPTUREBLT))
-                    throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error(), "BitBlt fehlgeschlagen.");
+                    throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error(), "BitBlt failed.");
             }
             finally
             {
@@ -112,7 +112,7 @@ public sealed class ScreenCaptureService
         if (monitor != IntPtr.Zero && GetMonitorInfo(monitor, ref info))
             return info.rcMonitor;
 
-        // Notfall: gesamter virtueller Desktop
+        // Fallback: the entire virtual desktop
         return VirtualScreen();
     }
 
@@ -121,11 +121,11 @@ public sealed class ScreenCaptureService
         rect = default;
         if (hwnd == IntPtr.Zero || hwnd == GetShellWindow()) return false;
 
-        // Desktop und Taskleiste: lieber den ganzen Monitor nehmen.
+        // Desktop and taskbar: rather take the whole monitor.
         string cls = GetWindowClassName(hwnd);
         if (cls is "Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd") return false;
 
-        // DWM-Rahmen liefert die sichtbaren Grenzen ohne unsichtbaren Resize-Rand.
+        // The DWM frame gives the visible bounds without the invisible resize border.
         if (DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, out rect, Marshal.SizeOf<RECT>()) == 0
             && rect.Width > 0 && rect.Height > 0)
             return true;

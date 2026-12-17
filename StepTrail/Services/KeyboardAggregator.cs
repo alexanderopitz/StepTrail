@@ -4,22 +4,22 @@ using StepTrail.Models;
 
 namespace StepTrail.Services;
 
-/// <summary>Ein noch nicht ausgewerteter Teil einer Tastatureingabe.</summary>
+/// <summary>A not yet evaluated part of a keyboard input.</summary>
 internal sealed class KeySegmentDraft
 {
     public KeySegmentKind Kind { get; init; }
 
-    /// <summary>Getippte Zeichen (nur Kind = Text). Wird nach der Auswertung geleert.</summary>
+    /// <summary>Typed characters (Kind = Text only). Cleared after evaluation.</summary>
     public StringBuilder Text { get; } = new();
 
     public string KeyName { get; init; } = string.Empty;
     public int Count { get; set; } = 1;
 
-    /// <summary>Fokussiertes Element zu Beginn des Textteils – entscheidet über "Passwort".</summary>
+    /// <summary>Focused element at the start of the text part – decides about "password".</summary>
     public Task<UiElementInfo?>? Focus { get; init; }
 }
 
-/// <summary>Alle Tastatureingaben zwischen zwei Klicks.</summary>
+/// <summary>All keyboard input between two clicks.</summary>
 internal sealed class KeyboardBurst
 {
     public required List<KeySegmentDraft> Segments { get; init; }
@@ -28,16 +28,16 @@ internal sealed class KeyboardBurst
 }
 
 /// <summary>
-/// Fasst Tastendrücke zusammen: aufeinanderfolgende Zeichen werden zu einem Textteil,
-/// Funktionstasten/Kombinationen zu eigenen Teilen ("drücke Tab"), Wiederholungen werden gezählt.
+/// Combines key presses: consecutive characters become one text part,
+/// function keys/combinations become parts of their own ("press Tab"), repetitions are counted.
 ///
-/// Für jeden neuen Textteil wird sofort das fokussierte Element abgefragt. Ist es ein
-/// Passwortfeld (UIA IsPassword), wird der Text später verworfen und nur "Passwort eingeben" gespeichert.
-/// Läuft im Capture-Task, nicht im Hook.
+/// For every new text part, the focused element is queried immediately. If it is a
+/// password field (UIA IsPassword), the text is discarded later and only "enter the password" is stored.
+/// Runs in the capture task, not in the hook.
 /// </summary>
 internal sealed class KeyboardAggregator(UiAutomationService automation, Func<string, bool> isIgnoredShortcut)
 {
-    /// <summary>Tottaste -> kombinierendes Zeichen (´ + e = é).</summary>
+    /// <summary>Dead key -> combining character (´ + e = é).</summary>
     private static readonly Dictionary<char, char> CombiningMarks = new()
     {
         ['´'] = '́', ['`'] = '̀', ['^'] = '̂', ['~'] = '̃', ['¨'] = '̈', ['°'] = '̊',
@@ -73,7 +73,7 @@ internal sealed class KeyboardAggregator(UiAutomationService automation, Func<st
             return;
         }
 
-        // Rücktaste korrigiert den laufenden Text, statt als eigener Schritt zu erscheinen.
+        // Backspace corrects the running text instead of appearing as a step of its own.
         if (key.VirtualKey == KeyNames.VK_BACK && key.Modifiers == KeyModifiers.None
             && _segments.LastOrDefault() is { Kind: KeySegmentKind.Text } last && last.Text.Length > 0)
         {
@@ -82,7 +82,7 @@ internal sealed class KeyboardAggregator(UiAutomationService automation, Func<st
         }
 
         string name = KeyNames.Describe(key);
-        if (isIgnoredShortcut(name)) return; // eigene Hotkeys (Start/Stopp/Pause)
+        if (isIgnoredShortcut(name)) return; // our own hotkeys (start/stop/pause)
 
         Remember(key);
         FlushDeadKey();
@@ -92,7 +92,7 @@ internal sealed class KeyboardAggregator(UiAutomationService automation, Func<st
             _segments.Add(new KeySegmentDraft { Kind = KeySegmentKind.Key, KeyName = name });
     }
 
-    /// <summary>Gibt die gesammelten Eingaben zurück und beginnt von vorn.</summary>
+    /// <summary>Returns the collected input and starts over.</summary>
     public KeyboardBurst? TakeBurst()
     {
         FlushDeadKey();
@@ -122,7 +122,7 @@ internal sealed class KeyboardAggregator(UiAutomationService automation, Func<st
     {
         if (_segments.LastOrDefault() is not { Kind: KeySegmentKind.Text } segment)
         {
-            // Neuer Textteil: jetzt (solange der Fokus noch im Feld ist) das Feld prüfen.
+            // New text part: check the field now (while the focus is still in it).
             segment = new KeySegmentDraft { Kind = KeySegmentKind.Text, Focus = automation.GetFocusedElementAsync() };
             _segments.Add(segment);
         }
@@ -134,7 +134,7 @@ internal sealed class KeyboardAggregator(UiAutomationService automation, Func<st
         if (_pendingDeadKey is not { Length: > 0 } dead) return text;
         _pendingDeadKey = null;
 
-        if (text == " ") return dead; // Tottaste + Leertaste = das Zeichen selbst
+        if (text == " ") return dead; // dead key + space = the character itself
         if (CombiningMarks.TryGetValue(dead[0], out char mark))
         {
             string composed = (text + mark).Normalize(NormalizationForm.FormC);
@@ -154,7 +154,7 @@ internal sealed class KeyboardAggregator(UiAutomationService automation, Func<st
 
     private static void RemoveLastTextElement(StringBuilder sb)
     {
-        // Letztes "Textelement" entfernen (Surrogatpaare/Emoji korrekt behandeln).
+        // Remove the last "text element" (handle surrogate pairs/emoji correctly).
         var s = sb.ToString();
         var indexes = StringInfo.ParseCombiningCharacters(s);
         sb.Length = indexes.Length > 0 ? indexes[^1] : 0;

@@ -6,9 +6,9 @@ using static StepTrail.Interop.NativeMethods;
 namespace StepTrail.Views;
 
 /// <summary>
-/// Kleines, immer sichtbares Aufnahme-Fenster. Es erscheint selbst nicht auf Screenshots
-/// (WDA_EXCLUDEFROMCAPTURE) und stiehlt beim Anklicken nicht den Fokus (WS_EX_NOACTIVATE),
-/// damit die aufgenommene Anwendung aktiv bleibt.
+/// Small, always visible recording window. It doesn't appear on screenshots itself
+/// (WDA_EXCLUDEFROMCAPTURE) and doesn't steal the focus when clicked (WS_EX_NOACTIVATE),
+/// so the recorded application stays active.
 /// </summary>
 public partial class RecordingOverlay : Window
 {
@@ -22,8 +22,8 @@ public partial class RecordingOverlay : Window
         base.OnSourceInitialized(e);
         var hwnd = new WindowInteropHelper(this).Handle;
 
-        // Ab Windows 10 2004: komplett aus Aufnahmen ausblenden.
-        // Ältere Versionen kennen nur WDA_MONITOR (Fenster erscheint dann schwarz).
+        // Windows 10 2004+: hide completely from captures.
+        // Older versions only know WDA_MONITOR (the window then appears black).
         if (!SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE))
             SetWindowDisplayAffinity(hwnd, WDA_MONITOR);
 
@@ -35,14 +35,14 @@ public partial class RecordingOverlay : Window
     {
         Show();
         UpdateLayout();
-        var area = SystemParameters.WorkArea; // primärer Monitor, in DIPs
+        var area = SystemParameters.WorkArea; // primary monitor, in DIPs
         Left = area.Left + (area.Width - ActualWidth) / 2;
         Top = area.Top + 12;
     }
 
     private void OnMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        // Fenster verschiebbar machen (Klick auf freie Fläche)
+        // Make the window draggable (click on an empty area)
         if (e.ButtonState == MouseButtonState.Pressed)
             DragMove();
     }

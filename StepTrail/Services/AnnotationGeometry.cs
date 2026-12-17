@@ -3,8 +3,8 @@ using StepTrail.Models;
 namespace StepTrail.Services;
 
 /// <summary>
-/// Geometrie, die Editor (WPF) und Export-Renderer (GDI+) gemeinsam nutzen,
-/// damit beide exakt dasselbe Bild erzeugen.
+/// Geometry shared by the editor (WPF) and the export renderer (GDI+)
+/// so both produce exactly the same image.
 /// </summary>
 public static class AnnotationGeometry
 {
@@ -15,7 +15,7 @@ public static class AnnotationGeometry
         double LeftX, double LeftY,
         double RightX, double RightY);
 
-    /// <summary>Linie bis zum Fuß der Spitze plus dreieckige Spitze.</summary>
+    /// <summary>Line up to the base of the head plus a triangular head.</summary>
     public static ArrowShape Arrow(Annotation a)
     {
         double x1 = a.X, y1 = a.Y, x2 = a.X + a.Width, y2 = a.Y + a.Height;
@@ -27,23 +27,23 @@ public static class AnnotationGeometry
         double head = Math.Min(length, Math.Max(14, a.Thickness * 4.5));
         double half = head * 0.55;
         double bx = x2 - ux * head, by = y2 - uy * head;
-        // Normale (senkrecht zur Richtung)
+        // Normal (perpendicular to the direction)
         double nx = -uy, ny = ux;
         return new(x1, y1,
-            bx + ux, by + uy, // Linie minimal in die Spitze hinein, damit keine Lücke entsteht
+            bx + ux, by + uy, // line slightly into the head so no gap appears
             x2, y2,
             bx + nx * half, by + ny * half,
             bx - nx * half, by - ny * half);
     }
 
-    /// <summary>Innenabstand der Textbox relativ zur Schriftgröße.</summary>
+    /// <summary>Text box padding relative to the font size.</summary>
     public static double TextPadding(double fontSize) => Math.Round(fontSize * 0.3);
 
-    /// <summary>Normalisiertes Rechteck (positive Breite/Höhe).</summary>
+    /// <summary>Normalized rectangle (positive width/height).</summary>
     public static (double X, double Y, double W, double H) Normalize(double x, double y, double w, double h) =>
         (w < 0 ? x + w : x, h < 0 ? y + h : y, Math.Abs(w), Math.Abs(h));
 
-    /// <summary>Rechteck auf das Bild begrenzen und auf ganze Pixel runden; null, wenn leer.</summary>
+    /// <summary>Clamp the rectangle to the image and round to whole pixels; null if empty.</summary>
     public static PixelRect? ClipToImage(double x, double y, double w, double h, int imageWidth, int imageHeight)
     {
         (x, y, w, h) = Normalize(x, y, w, h);
@@ -55,16 +55,16 @@ public static class AnnotationGeometry
     }
 }
 
-/// <summary>Verpixelung: Mittelwert je Block. Arbeitet auf einem BGRA32-Puffer des Bereichs.</summary>
+/// <summary>Pixelation: average per block. Works on a BGRA32 buffer of the area.</summary>
 public static class Pixelator
 {
     public readonly record struct Block(int X, int Y, int Width, int Height, byte B, byte G, byte R);
 
-    /// <summary>Blockgröße wächst mit dem Bereich, ist aber nie so klein, dass Text lesbar bleibt.</summary>
+    /// <summary>Block size grows with the area but is never small enough for text to stay readable.</summary>
     public static int BlockSize(int width, int height) => Math.Max(10, (int)Math.Round(Math.Max(width, height) / 40.0));
 
-    /// <param name="bgra">Pixel des Bereichs (32 bit, B-G-R-A).</param>
-    /// <returns>Blöcke relativ zur linken oberen Ecke des Bereichs.</returns>
+    /// <param name="bgra">Pixels of the area (32 bit, B-G-R-A).</param>
+    /// <returns>Blocks relative to the top-left corner of the area.</returns>
     public static List<Block> Compute(byte[] bgra, int stride, int width, int height)
     {
         int size = BlockSize(width, height);
@@ -96,13 +96,13 @@ public static class Pixelator
     }
 }
 
-/// <summary>Automatischer Zuschnitt um die Klickstelle.</summary>
+/// <summary>Automatic crop around the click point.</summary>
 public static class CropHelper
 {
     /// <summary>
-    /// Ausschnitt der gewünschten Größe, zentriert auf die Klickstelle (bzw. die Markierung),
-    /// so verschoben, dass er im Bild liegt und die Markierung vollständig enthält.
-    /// null, wenn kein Bezugspunkt existiert oder der Ausschnitt das ganze Bild wäre.
+    /// Crop area of the requested size, centered on the click point (or the marker),
+    /// shifted so it lies inside the image and fully contains the marker.
+    /// null if there is no reference point or the crop would be the whole image.
     /// </summary>
     public static PixelRect? AroundClick(StepData step, int width, int height)
     {
@@ -117,7 +117,7 @@ public static class CropHelper
         double w = Math.Max(width, 100), h = Math.Max(height, 100);
         if (step.Marker is { } marker)
         {
-            // Markierung muss ganz hineinpassen (mit etwas Rand).
+            // The marker must fit completely (with some margin).
             w = Math.Max(w, marker.Width + 80);
             h = Math.Max(h, marker.Height + 80);
         }

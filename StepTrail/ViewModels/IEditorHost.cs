@@ -3,9 +3,9 @@ using StepTrail.Models;
 namespace StepTrail.ViewModels;
 
 /// <summary>
-/// Zugriff auf das geöffnete Projekt für Teil-ViewModels. Jede Änderung am Modell läuft über
-/// <see cref="Change"/> bzw. <see cref="BeginChange"/>/<see cref="EndChange"/>, damit sie
-/// rückgängig gemacht werden kann.
+/// Access to the open project for child view models. Every change to the model goes through
+/// <see cref="Change"/> or <see cref="BeginChange"/>/<see cref="EndChange"/> so it
+/// can be undone.
 /// </summary>
 public interface IEditorHost
 {
@@ -14,10 +14,10 @@ public interface IEditorHost
 
     StepData? FindStep(Guid id);
 
-    /// <summary>Beginnt eine länger dauernde Änderung (z. B. Ziehen mit der Maus). Verschachtelbar.</summary>
+    /// <summary>Begins a longer change (e.g. dragging with the mouse). Can be nested.</summary>
     void BeginChange();
 
-    /// <summary>Schließt die Änderung ab; gleiche <paramref name="mergeKey"/>s werden zusammengefasst.</summary>
+    /// <summary>Completes the change; equal <paramref name="mergeKey"/>s are combined.</summary>
     void EndChange(string? mergeKey = null);
 
     void Change(Action mutate, string? mergeKey = null);

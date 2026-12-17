@@ -1,5 +1,5 @@
-﻿StepTrail – Lizenzen verwendeter Open-Source-Komponenten
-==========================================================
+﻿StepTrail – Licenses of the open-source components used
+======================================================
 
 
 ----------------------------------------------------------------------

@@ -15,7 +15,7 @@ namespace StepTrail.ViewModels;
 
 public sealed record Option<T>(T Value, string Label);
 
-/// <summary>Eintrag der Liste „Zuletzt geöffnet“.</summary>
+/// <summary>An entry of the "Recent" list.</summary>
 public sealed record RecentEntry(string Path, string Label, string Detail);
 
 public enum SaveChoice
@@ -26,8 +26,8 @@ public enum SaveChoice
 }
 
 /// <summary>
-/// ViewModel für Hauptfenster (Editor) und Aufnahme-Overlay.
-/// Hält das geöffnete Projekt; jede Änderung läuft über <see cref="Change"/> und ist damit rückgängig machbar.
+/// View model for the main window (editor) and the recording overlay.
+/// Holds the open project; every change goes through <see cref="Change"/> and can therefore be undone.
 /// </summary>
 public partial class MainViewModel : ObservableObject, IEditorHost
 {
@@ -42,14 +42,14 @@ public partial class MainViewModel : ObservableObject, IEditorHost
     private readonly PreviewRenderer _renderer = new();
 
     private GuideProject? _project;
-    private string? _packagePath;          // .stepguide, in die beim Speichern zusätzlich gepackt wird
-    private bool _isExtractedPackage;      // Arbeitsordner ist eine entpackte Kopie (wird beim Schließen gelöscht)
+    private string? _packagePath;          // .stepguide file that is also re-packed on save
+    private bool _isExtractedPackage;      // working folder is an extracted copy (deleted on close)
     private string? _savedSnapshot;
     private int _changeDepth;
     private string? _changeSnapshot;
     private string? _changeMergeKey;
     private IReadOnlyList<StepViewModel> _selectedSteps = [];
-    private string? _appendBaseline;       // Stand vor „Weiter aufnehmen“ (für Rückgängig), null = normale Aufnahme
+    private string? _appendBaseline;       // state before "Continue recording" (for undo), null = normal recording
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsIdle), nameof(IsActive), nameof(IsPaused), nameof(PauseButtonText), nameof(OverlayStatusText), nameof(IsEditable), nameof(ShowWelcome))]
@@ -69,12 +69,12 @@ public partial class MainViewModel : ObservableObject, IEditorHost
     [NotifyPropertyChangedFor(nameof(WindowTitle))]
     private bool _isDirty;
 
-    /// <summary>Export läuft – Bearbeiten und Aufnehmen so lange gesperrt.</summary>
+    /// <summary>An export is running – editing and recording are locked until it finishes.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsEditable))]
     private bool _isBusy;
 
-    // ---- Aufnahme-Einstellungen (Einstellungsfenster) ----
+    // ---- Recording settings (settings window) ----
     [ObservableProperty] private CaptureMode _captureMode;
     [ObservableProperty] private MarkerShape _markerShape;
     [ObservableProperty] private string _markerColor;
@@ -94,12 +94,29 @@ public partial class MainViewModel : ObservableObject, IEditorHost
     [NotifyPropertyChangedFor(nameof(PauseHotkeyText))]
     private HotkeyGesture _hotkeyPause;
 
-    /// <summary>Hinweis im Einstellungsfenster, wenn ein Kürzel nicht übernommen werden konnte.</summary>
+    /// <summary>Hint in the settings window when a shortcut could not be applied.</summary>
     [ObservableProperty]
     private string _hotkeyError = string.Empty;
 
     [ObservableProperty]
     private string _outputFolder = string.Empty;
+
+    /// <summary>Light, dark or like Windows – applied immediately.</summary>
+    [ObservableProperty]
+    private AppTheme _theme;
+
+    public IReadOnlyList<Option<AppTheme>> ThemeOptions { get; } =
+    [
+        new(AppTheme.System, "Use Windows setting"),
+        new(AppTheme.Light, "Light"),
+        new(AppTheme.Dark, "Dark"),
+    ];
+
+    partial void OnThemeChanged(AppTheme value)
+    {
+        SaveSetting(s => s.Theme = value);
+        ThemeService.Apply(value);
+    }
 
     public MainViewModel(RecordingService recording, SettingsService settings, ProjectStorage storage, IDialogService dialogs)
     {
@@ -108,9 +125,10 @@ public partial class MainViewModel : ObservableObject, IEditorHost
         _storage = storage;
         _dialogs = dialogs;
         _ui = SynchronizationContext.Current
-              ?? throw new InvalidOperationException("MainViewModel muss auf dem UI-Thread erstellt werden.");
+              ?? throw new InvalidOperationException("MainViewModel must be created on the UI thread.");
 
         var s = settings.Current;
+        _theme = s.Theme;
         _captureMode = s.CaptureMode;
         _markerShape = s.MarkerShape;
         _markerColor = s.MarkerColor;
@@ -126,16 +144,16 @@ public partial class MainViewModel : ObservableObject, IEditorHost
         s.HotkeyStartStop = _hotkeyStartStop;
         s.HotkeyPause = _hotkeyPause;
         _outputFolder = s.GetEffectiveOutputFolder();
-        _statusText = $"Bereit. Starte eine Aufnahme mit dem Button oder {StartStopHotkeyText}.";
+        _statusText = $"Ready. Start a recording with the button or {StartStopHotkeyText}.";
 
         Editor = new ImageEditorViewModel(this);
         RefreshRecentFiles();
 
-        // Ereignisse kommen auf Hintergrund-Threads an -> auf den UI-Thread umleiten.
+        // Events arrive on background threads -> marshal them to the UI thread.
         _recording.StepAdded += (_, step) => _ui.Post(_ => OnStepAdded(step), null);
         _recording.StepUpdated += (_, step) => _ui.Post(_ => OnStepUpdated(step), null);
         _recording.StateChanged += (_, state) => _ui.Post(_ => State = state, null);
-        _recording.Error += (_, ex) => _ui.Post(_ => StatusText = $"Fehler bei der Aufnahme: {ex.Message}", null);
+        _recording.Error += (_, ex) => _ui.Post(_ => StatusText = $"Recording error: {ex.Message}", null);
         _renderer.ThumbnailReady += (id, image) => _ui.Post(_ => OnThumbnailReady(id, image), null);
     }
 
@@ -144,7 +162,7 @@ public partial class MainViewModel : ObservableObject, IEditorHost
     public ObservableCollection<RecentEntry> RecentFiles { get; } = [];
     public bool HasRecentFiles => RecentFiles.Count > 0;
 
-    /// <summary>Startansicht (Aufnahme starten, Zuletzt geöffnet), solange keine Anleitung offen ist.</summary>
+    /// <summary>Welcome view (start recording, recent guides) while no guide is open.</summary>
     public bool ShowWelcome => !HasProject && IsIdle;
 
     public bool IsIdle => State == RecordingState.Idle;
@@ -153,8 +171,8 @@ public partial class MainViewModel : ObservableObject, IEditorHost
     public bool HasProject => _project is not null;
     public bool IsEditable => IsIdle && HasProject && !IsBusy;
     public int StepCount => Steps.Count;
-    public string PauseButtonText => IsPaused ? "▶ Fortsetzen" : "❚❚ Pause";
-    public string OverlayStatusText => IsPaused ? "Pausiert" : "Aufnahme";
+    public string PauseButtonText => IsPaused ? "▶ Resume" : "❚❚ Pause";
+    public string OverlayStatusText => IsPaused ? "Paused" : "Recording";
     public string WindowTitle => HasProject ? $"{(IsDirty ? "● " : "")}{GuideTitle} – StepTrail" : "StepTrail";
 
     public string GuideTitle
@@ -170,17 +188,17 @@ public partial class MainViewModel : ObservableObject, IEditorHost
 
     public IReadOnlyList<Option<CaptureMode>> CaptureModeOptions { get; } =
     [
-        new(CaptureMode.Monitor, "Ganzer Monitor"),
-        new(CaptureMode.ActiveWindow, "Nur angeklicktes Fenster"),
+        new(CaptureMode.Monitor, "Entire monitor"),
+        new(CaptureMode.ActiveWindow, "Clicked window only"),
     ];
 
     public IReadOnlyList<Option<MarkerShape>> MarkerShapeOptions { get; } =
     [
-        new(MarkerShape.Circle, "Kreis"),
-        new(MarkerShape.Rectangle, "Rechteck"),
+        new(MarkerShape.Circle, "Circle"),
+        new(MarkerShape.Rectangle, "Rectangle"),
     ];
 
-    /// <summary>Das Fenster reagiert darauf (minimieren, Overlay zeigen/verstecken).</summary>
+    /// <summary>The window reacts to these (minimize, show/hide the overlay).</summary>
     public event EventHandler? RecordingStarted;
     public event EventHandler? RecordingStopped;
 
@@ -234,7 +252,7 @@ public partial class MainViewModel : ObservableObject, IEditorHost
 
     private string Snapshot() => _project is null ? string.Empty : JsonSerializer.Serialize(_project, SnapshotJson);
 
-    /// <summary>Anzeige an das (geänderte oder ersetzte) Modell angleichen.</summary>
+    /// <summary>Bring the display in line with the (changed or replaced) model.</summary>
     private void AfterModelChanged(string? snapshot = null)
     {
         SyncSteps();
@@ -247,7 +265,7 @@ public partial class MainViewModel : ObservableObject, IEditorHost
         RefreshCommands();
     }
 
-    /// <summary>Steps-Collection in Reihenfolge und Inhalt an das Modell anpassen, vorhandene ViewModels wiederverwenden.</summary>
+    /// <summary>Match the Steps collection's order and content to the model, reusing existing view models.</summary>
     private void SyncSteps()
     {
         if (_project is null || ProjectFolder is null)
@@ -311,14 +329,14 @@ public partial class MainViewModel : ObservableObject, IEditorHost
 
     partial void OnSelectedStepChanged(StepViewModel? value) => Editor.Show(value?.Data);
 
-    /// <summary>Mehrfachauswahl der Liste (aus dem Fenster gesetzt).</summary>
+    /// <summary>Multi-selection of the list (set by the window).</summary>
     public void SetSelectedSteps(IEnumerable<StepViewModel> steps)
     {
         _selectedSteps = steps.OrderBy(s => Steps.IndexOf(s)).ToList();
         RefreshCommands();
     }
 
-    // ================================================================ Projekt laden / speichern
+    // ================================================================ Load / save project
 
     private void LoadProject(GuideProject project, string folder, string? packagePath = null, bool isExtractedPackage = false)
     {
@@ -345,8 +363,8 @@ public partial class MainViewModel : ObservableObject, IEditorHost
     }
 
     /// <summary>
-    /// Vor dem Schließen/Wechseln: ggf. nachfragen und speichern. false = Vorgang abbrechen.
-    /// Danach werden Bilder gelöschter Schritte aufgeräumt.
+    /// Before closing/switching: ask and save if needed. false = cancel the operation.
+    /// Afterwards, images of deleted steps are cleaned up.
     /// </summary>
     public bool CloseProject()
     {
@@ -386,8 +404,8 @@ public partial class MainViewModel : ObservableObject, IEditorHost
     }
 
     /// <summary>
-    /// Bilder von gelöschten/zusammengeführten Schritten erst beim Schließen entfernen
-    /// (bis dahin braucht „Rückgängig“ sie noch). Maßgeblich ist das gespeicherte project.json.
+    /// Remove images of deleted/merged steps only on close (until then "Undo" still needs them).
+    /// The saved project.json is authoritative.
     /// </summary>
     private void DeleteOrphanedImages(string folder)
     {
@@ -403,7 +421,7 @@ public partial class MainViewModel : ObservableObject, IEditorHost
             string images = Path.Combine(folder, ProjectStorage.ImagesFolderName);
             if (!Directory.Exists(images)) return;
 
-            // Nur eigene Dateien (GUID-Namen) anfassen, niemals fremde Dateien im Ordner.
+            // Only touch our own files (GUID names), never foreign files in the folder.
             var ownFile = new Regex("^[0-9a-f]{32}(_preview)?\\.png(\\.tmp)?$", RegexOptions.IgnoreCase);
             foreach (string file in Directory.EnumerateFiles(images))
             {
@@ -413,11 +431,11 @@ public partial class MainViewModel : ObservableObject, IEditorHost
         }
         catch (Exception ex)
         {
-            Log.Error("Aufräumen nicht mehr benötigter Bilder fehlgeschlagen", ex);
+            Log.Error("Cleaning up unused images failed", ex);
         }
     }
 
-    /// <summary>Entpackte Arbeitskopie einer .stepguide-Datei entfernen – nur innerhalb unseres eigenen Ordners.</summary>
+    /// <summary>Remove the extracted working copy of a .stepguide file – only inside our own folder.</summary>
     private static void DeleteExtractedFolder(string folder)
     {
         try
@@ -428,11 +446,11 @@ public partial class MainViewModel : ObservableObject, IEditorHost
         }
         catch (Exception ex)
         {
-            Log.Error("Arbeitskopie konnte nicht gelöscht werden", ex);
+            Log.Error("Working copy could not be deleted", ex);
         }
     }
 
-    /// <summary>Hier werden geöffnete .stepguide-Dateien zum Bearbeiten entpackt.</summary>
+    /// <summary>Opened .stepguide files are extracted here for editing.</summary>
     private static string PackagesRoot =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "StepTrail", "Packages");
 
@@ -451,13 +469,13 @@ public partial class MainViewModel : ObservableObject, IEditorHost
             if (_packagePath is not null) StepGuidePackage.Pack(_project, ProjectFolder, _packagePath);
             _savedSnapshot = Snapshot();
             IsDirty = false;
-            StatusText = $"Gespeichert: {_packagePath ?? Path.Combine(ProjectFolder, ProjectStorage.ProjectFileName)}";
+            StatusText = $"Saved: {_packagePath ?? Path.Combine(ProjectFolder, ProjectStorage.ProjectFileName)}";
             return true;
         }
         catch (Exception ex)
         {
-            Log.Error("Speichern fehlgeschlagen", ex);
-            _dialogs.ShowError($"Speichern fehlgeschlagen: {ex.Message}");
+            Log.Error("Saving failed", ex);
+            _dialogs.ShowError($"Saving failed: {ex.Message}");
             return false;
         }
     }
@@ -478,7 +496,7 @@ public partial class MainViewModel : ObservableObject, IEditorHost
         if (file is not null) OpenPath(file);
     }
 
-    /// <summary>Öffnet eine .stepguide-Datei, eine project.json oder einen Aufnahmeordner (auch per Kommandozeile).</summary>
+    /// <summary>Opens a .stepguide file, a project.json or a recording folder (also from the command line).</summary>
     public void OpenPath(string path)
     {
         if (!CanStart() || !CloseProject()) return;
@@ -492,21 +510,21 @@ public partial class MainViewModel : ObservableObject, IEditorHost
                 StepGuidePackage.Extract(path, extracted);
                 LoadProject(_storage.Load(extracted), extracted, packagePath: Path.GetFullPath(path), isExtractedPackage: true);
                 AddRecentFile(Path.GetFullPath(path));
-                StatusText = $"{StepCount} Schritte geladen aus {path}";
+                StatusText = $"Loaded {StepCount} steps from {path}";
             }
             else
             {
                 string folder = Directory.Exists(path) ? path : Path.GetDirectoryName(path)!;
                 LoadProject(_storage.Load(folder), folder);
                 AddRecentFile(Path.GetFullPath(folder));
-                StatusText = $"{StepCount} Schritte geladen aus {folder}";
+                StatusText = $"Loaded {StepCount} steps from {folder}";
             }
         }
         catch (Exception ex)
         {
             if (extracted is not null) DeleteExtractedFolder(extracted);
-            Log.Error($"Öffnen fehlgeschlagen: {path}", ex);
-            _dialogs.ShowError($"Die Anleitung konnte nicht geöffnet werden: {ex.Message}");
+            Log.Error($"Opening failed: {path}", ex);
+            _dialogs.ShowError($"The guide could not be opened: {ex.Message}");
         }
     }
 
@@ -515,8 +533,8 @@ public partial class MainViewModel : ObservableObject, IEditorHost
     {
         if (_project is null) return;
         string? target = _dialogs.PickSaveFile(
-            "Als StepTrail-Datei speichern",
-            "StepTrail-Anleitung (*.stepguide)|*.stepguide",
+            "Save as StepTrail file",
+            "StepTrail guide (*.stepguide)|*.stepguide",
             ExportPreparer.SafeFileName(GuideTitle) + StepGuidePackage.Extension,
             _packagePath is not null ? Path.GetDirectoryName(_packagePath) : ExportFolder());
         if (target is null) return;
@@ -541,16 +559,30 @@ public partial class MainViewModel : ObservableObject, IEditorHost
     {
         if (_project is null || ProjectFolder is null) return;
 
-        string extension = ExportService.FileExtension(format);
-        string? target = _dialogs.PickSaveFile(
-            $"Als {ExportService.DisplayName(format)} exportieren",
-            ExportService.DialogFilter(format),
-            ExportPreparer.SafeFileName(GuideTitle) + extension,
-            ExportFolder());
-        if (target is null) return;
-        if (!target.EndsWith(extension, StringComparison.OrdinalIgnoreCase)) target += extension;
+        bool images = ExportService.IsImageFormat(format);
+        string? target;
+        if (images)
+        {
+            // The images go into a subfolder named after the guide inside the chosen folder.
+            string? parent = _dialogs.PickFolder(
+                $"Export as {ExportService.DisplayName(format)} – choose a folder (a subfolder named after the guide is created)",
+                ExportFolder());
+            if (parent is null) return;
+            target = Path.Combine(parent, ExportPreparer.SafeFileName(GuideTitle));
+        }
+        else
+        {
+            string extension = ExportService.FileExtension(format);
+            target = _dialogs.PickSaveFile(
+                $"Export as {ExportService.DisplayName(format)}",
+                ExportService.DialogFilter(format),
+                ExportPreparer.SafeFileName(GuideTitle) + extension,
+                ExportFolder());
+            if (target is null) return;
+            if (!target.EndsWith(extension, StringComparison.OrdinalIgnoreCase)) target += extension;
+        }
 
-        // Kopie exportieren – im Hintergrund darf nichts am offenen Projekt hängen.
+        // Export a copy – nothing in the background may hold on to the open project.
         var copy = JsonSerializer.Deserialize<GuideProject>(Snapshot(), SnapshotJson)!;
         IsBusy = true;
         try
@@ -558,14 +590,14 @@ public partial class MainViewModel : ObservableObject, IEditorHost
             var progress = new Progress<string>(message => StatusText = message);
             await ExportService.ExportAsync(format, copy, ProjectFolder, target, progress);
             RememberExportFolder(target);
-            StatusText = $"Exportiert: {target}";
+            StatusText = $"Exported: {target}";
             Log.Info($"Export {format}: {target}");
         }
         catch (Exception ex)
         {
-            Log.Error($"Export {format} fehlgeschlagen", ex);
-            StatusText = "Export fehlgeschlagen.";
-            _dialogs.ShowError($"Der Export ist fehlgeschlagen: {ex.Message}");
+            Log.Error($"Export {format} failed", ex);
+            StatusText = "Export failed.";
+            _dialogs.ShowError($"The export failed: {ex.Message}");
             return;
         }
         finally
@@ -573,7 +605,14 @@ public partial class MainViewModel : ObservableObject, IEditorHost
             IsBusy = false;
         }
 
-        if (_dialogs.Confirm($"Export abgeschlossen:\n{target}\n\nDatei jetzt öffnen?"))
+        if (images)
+        {
+            if (_dialogs.Confirm($"Export finished:\n{target}\n\nOpen the folder now?"))
+                Process.Start(new ProcessStartInfo("explorer.exe", $"\"{target}\"") { UseShellExecute = true });
+            return;
+        }
+
+        if (_dialogs.Confirm($"Export finished:\n{target}\n\nOpen the file now?"))
         {
             try
             {
@@ -581,7 +620,7 @@ public partial class MainViewModel : ObservableObject, IEditorHost
             }
             catch (Exception)
             {
-                // Kein Programm für diesen Dateityp (häufig bei .md): Ordner mit markierter Datei zeigen.
+                // No program for this file type (common for .md): show the folder with the file selected.
                 Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{target}\"") { UseShellExecute = true });
             }
         }
@@ -598,7 +637,7 @@ public partial class MainViewModel : ObservableObject, IEditorHost
     private void RememberExportFolder(string file) =>
         SaveSetting(s => s.LastExportFolder = Path.GetDirectoryName(file) ?? string.Empty);
 
-    // ================================================================ Rückgängig / Wiederholen
+    // ================================================================ Undo / redo
 
     private bool CanUndo() => IsEditable && _history.CanUndo;
     private bool CanRedo() => IsEditable && _history.CanRedo;
@@ -606,13 +645,13 @@ public partial class MainViewModel : ObservableObject, IEditorHost
     [RelayCommand(CanExecute = nameof(CanUndo))]
     private void Undo()
     {
-        if (RestoreSnapshot(_history.Undo(Snapshot()))) StatusText = "Rückgängig gemacht.";
+        if (RestoreSnapshot(_history.Undo(Snapshot()))) StatusText = "Undone.";
     }
 
     [RelayCommand(CanExecute = nameof(CanRedo))]
     private void Redo()
     {
-        if (RestoreSnapshot(_history.Redo(Snapshot()))) StatusText = "Wiederholt.";
+        if (RestoreSnapshot(_history.Redo(Snapshot()))) StatusText = "Redone.";
     }
 
     private bool RestoreSnapshot(string? snapshot)
@@ -622,13 +661,13 @@ public partial class MainViewModel : ObservableObject, IEditorHost
         _project = JsonSerializer.Deserialize<GuideProject>(snapshot, SnapshotJson);
         AfterModelChanged(snapshot);
 
-        // Fiel der ausgewählte Schritt weg (z. B. angehängte Schritte zurückgenommen): Nachbarn auswählen.
+        // If the selected step disappeared (e.g. appended steps were undone): select a neighbor.
         if (SelectedStep is null && selectedIndex >= 0 && Steps.Count > 0)
             SelectedStep = Steps[Math.Min(selectedIndex, Steps.Count - 1)];
         return true;
     }
 
-    // ================================================================ Schrittliste
+    // ================================================================ Step list
 
     private bool HasSelectedSteps() => IsEditable && _selectedSteps.Count > 0;
 
@@ -646,7 +685,7 @@ public partial class MainViewModel : ObservableObject, IEditorHost
     [RelayCommand(CanExecute = nameof(CanMoveDown))]
     private void MoveDown() => MoveStep(_selectedSteps[0], Steps.IndexOf(_selectedSteps[0]) + 1);
 
-    /// <summary>Für Drag &amp; Drop und die Pfeil-Buttons.</summary>
+    /// <summary>For drag and drop and the arrow buttons.</summary>
     public void MoveStep(StepViewModel step, int newIndex)
     {
         if (_project is null) return;
@@ -663,7 +702,7 @@ public partial class MainViewModel : ObservableObject, IEditorHost
             Renumber(project);
         });
         SelectedStep = step;
-        StatusText = $"Schritt verschoben an Position {newIndex + 1}.";
+        StatusText = $"Step moved to position {newIndex + 1}.";
     }
 
     [RelayCommand(CanExecute = nameof(HasSelectedSteps))]
@@ -681,14 +720,14 @@ public partial class MainViewModel : ObservableObject, IEditorHost
         });
 
         SelectedStep = Steps.Count == 0 ? null : Steps[Math.Min(firstIndex, Steps.Count - 1)];
-        StatusText = ids.Count == 1 ? "Schritt gelöscht (Strg+Z macht es rückgängig)." : $"{ids.Count} Schritte gelöscht (Strg+Z macht es rückgängig).";
+        StatusText = ids.Count == 1 ? "Step deleted (Ctrl+Z undoes it)." : $"{ids.Count} steps deleted (Ctrl+Z undoes it).";
     }
 
     private bool CanMerge() => IsEditable && _selectedSteps.Count >= 2;
 
     /// <summary>
-    /// Führt die ausgewählten Schritte im ersten zusammen: Texte und Notizen werden aneinandergehängt,
-    /// Bild und Markierung des ersten Schritts bleiben.
+    /// Merges the selected steps into the first one: texts and notes are concatenated,
+    /// the first step's image and marker are kept.
     /// </summary>
     [RelayCommand(CanExecute = nameof(CanMerge))]
     private void MergeSteps()
@@ -710,10 +749,10 @@ public partial class MainViewModel : ObservableObject, IEditorHost
         });
 
         SelectedStep = first;
-        StatusText = $"{ids.Count} Schritte zusammengeführt.";
+        StatusText = $"{ids.Count} steps merged.";
     }
 
-    /// <summary>Schritttext aus den Aufnahmedaten neu erzeugen (verwirft eigene Formulierungen).</summary>
+    /// <summary>Regenerate the step text from the recorded data (discards custom wording).</summary>
     [RelayCommand(CanExecute = nameof(HasSelectedSteps))]
     private void RegenerateText()
     {
@@ -727,7 +766,7 @@ public partial class MainViewModel : ObservableObject, IEditorHost
     private void OnThumbnailReady(Guid id, BitmapSource image) =>
         Steps.FirstOrDefault(s => s.Id == id)?.SetThumbnail(image);
 
-    // ================================================================ Aufnahme
+    // ================================================================ Recording
 
     private bool CanStart() => IsIdle && !IsBusy;
     private bool CanPauseOrStop() => IsActive;
@@ -743,12 +782,12 @@ public partial class MainViewModel : ObservableObject, IEditorHost
             OnPropertyChanged(nameof(StepCount));
             _recording.Start();
             ProjectFolder = _recording.CurrentFolder;
-            StatusText = "Aufnahme läuft … jeder Klick wird zu einem Schritt.";
+            StatusText = "Recording … every click becomes a step.";
             RecordingStarted?.Invoke(this, EventArgs.Empty);
         }
         catch (Exception ex)
         {
-            StatusText = $"Aufnahme konnte nicht gestartet werden: {ex.Message}";
+            StatusText = $"Recording could not be started: {ex.Message}";
             _dialogs.ShowError(StatusText);
         }
     }
@@ -759,12 +798,12 @@ public partial class MainViewModel : ObservableObject, IEditorHost
         if (State == RecordingState.Recording)
         {
             _recording.Pause();
-            StatusText = "Aufnahme pausiert.";
+            StatusText = "Recording paused.";
         }
         else if (State == RecordingState.Paused)
         {
             _recording.Resume();
-            StatusText = "Aufnahme läuft …";
+            StatusText = "Recording …";
         }
     }
 
@@ -773,11 +812,11 @@ public partial class MainViewModel : ObservableObject, IEditorHost
     {
         try
         {
-            StatusText = "Aufnahme wird abgeschlossen …";
+            StatusText = "Finishing the recording …";
             var result = await _recording.StopAsync();
             if (result is not null)
             {
-                State = RecordingState.Idle; // Ereignis kommt sonst erst später über den UI-Thread
+                State = RecordingState.Idle; // otherwise the event only arrives later via the UI thread
                 if (_appendBaseline is not null)
                 {
                     FinishAppend(result.Project, _appendBaseline);
@@ -786,13 +825,13 @@ public partial class MainViewModel : ObservableObject, IEditorHost
                 {
                     LoadProject(result.Project, result.Folder);
                     AddRecentFile(result.Folder);
-                    StatusText = $"{result.Project.Steps.Count} Schritte gespeichert in {result.Folder}";
+                    StatusText = $"{result.Project.Steps.Count} steps saved in {result.Folder}";
                 }
             }
         }
         catch (Exception ex)
         {
-            StatusText = $"Fehler beim Speichern: {ex.Message}";
+            StatusText = $"Error while saving: {ex.Message}";
             _dialogs.ShowError(StatusText);
         }
         finally
@@ -803,8 +842,8 @@ public partial class MainViewModel : ObservableObject, IEditorHost
     }
 
     /// <summary>
-    /// „Weiter aufnehmen“: neue Schritte an die geöffnete Anleitung anhängen.
-    /// Ungespeicherte Änderungen werden vorher gespeichert, weil die Aufnahme project.json fortlaufend schreibt.
+    /// "Continue recording": append new steps to the open guide.
+    /// Unsaved changes are saved first because the recording writes project.json continuously.
     /// </summary>
     [RelayCommand(CanExecute = nameof(CanSave))]
     private void ContinueRecording()
@@ -815,48 +854,48 @@ public partial class MainViewModel : ObservableObject, IEditorHost
         string baseline = Snapshot();
         try
         {
-            // Der Aufnahme-Service arbeitet im Hintergrund – er bekommt eine eigene Kopie.
+            // The recording service works in the background – it gets its own copy.
             var copy = JsonSerializer.Deserialize<GuideProject>(baseline, SnapshotJson)!;
             _appendBaseline = baseline;
             _recording.Start(copy, ProjectFolder);
-            StatusText = $"Aufnahme läuft … neue Schritte werden ab Nummer {StepCount + 1} angehängt.";
+            StatusText = $"Recording … new steps are appended from number {StepCount + 1}.";
             RecordingStarted?.Invoke(this, EventArgs.Empty);
         }
         catch (Exception ex)
         {
             _appendBaseline = null;
-            StatusText = $"Aufnahme konnte nicht gestartet werden: {ex.Message}";
+            StatusText = $"Recording could not be started: {ex.Message}";
             _dialogs.ShowError(StatusText);
         }
     }
 
-    /// <summary>Ergebnis von „Weiter aufnehmen“ übernehmen – als eine rückgängig machbare Änderung.</summary>
+    /// <summary>Apply the result of "Continue recording" – as one undoable change.</summary>
     private void FinishAppend(GuideProject project, string baseline)
     {
         int before = _project?.Steps.Count ?? 0;
         _project = project;
         Renumber(project);
 
-        // Während der Aufnahme hinzugefügte Einträge sind reine Anzeige-ViewModels – durch bearbeitbare ersetzen.
+        // Entries added during recording are display-only view models – replace them with editable ones.
         for (int i = Steps.Count - 1; i >= 0; i--)
             if (!Steps[i].IsEditable) Steps.RemoveAt(i);
 
         int added = project.Steps.Count - before;
         if (added > 0) _history.Record(baseline, null);
-        // Aufnahmeordner: project.json ist bereits geschrieben. Eine .stepguide-Datei muss noch neu gepackt werden.
+        // Recording folder: project.json is already written. A .stepguide file still has to be re-packed.
         if (_packagePath is null) _savedSnapshot = Snapshot();
         AfterModelChanged();
 
         if (added > 0) SelectedStep = Steps[before];
         StatusText = added switch
         {
-            0 => "Keine neuen Schritte aufgenommen.",
-            1 => "1 Schritt angehängt (Strg+Z macht es rückgängig).",
-            _ => $"{added} Schritte angehängt (Strg+Z macht es rückgängig).",
-        } + (_packagePath is not null && added > 0 ? " Zum Übernehmen in die .stepguide-Datei bitte speichern." : "");
+            0 => "No new steps recorded.",
+            1 => "1 step appended (Ctrl+Z undoes it).",
+            _ => $"{added} steps appended (Ctrl+Z undoes it).",
+        } + (_packagePath is not null && added > 0 ? " Save to write them into the .stepguide file." : "");
     }
 
-    /// <summary>Für den globalen Hotkey Start/Stopp.</summary>
+    /// <summary>For the global start/stop hotkey.</summary>
     public async Task ToggleStartStopAsync()
     {
         if (IsIdle) Start();
@@ -879,7 +918,7 @@ public partial class MainViewModel : ObservableObject, IEditorHost
         vm?.ReloadThumbnailFromDisk();
     }
 
-    // ================================================================ Einstellungen sofort speichern
+    // ================================================================ Save settings immediately
 
     partial void OnCaptureModeChanged(CaptureMode value) => SaveSetting(s => s.CaptureMode = value);
     partial void OnMarkerShapeChanged(MarkerShape value) => SaveSetting(s => s.MarkerShape = value);
@@ -904,7 +943,7 @@ public partial class MainViewModel : ObservableObject, IEditorHost
 
     partial void OnMarkerThicknessChanged(double value) => SaveSetting(s => s.MarkerThickness = Math.Clamp(Math.Round(value), 1, 20));
 
-    // ================================================================ Tastenkürzel
+    // ================================================================ Keyboard shortcuts
 
     public string StartStopHotkeyText => HotkeyStartStop.DisplayText;
     public string PauseHotkeyText => HotkeyPause.DisplayText;
@@ -916,7 +955,7 @@ public partial class MainViewModel : ObservableObject, IEditorHost
     {
         if (HotkeyStartStop == HotkeyPause)
         {
-            HotkeyError = $"{HotkeyStartStop.DisplayText} ist doppelt vergeben – bitte zwei verschiedene Kürzel wählen.";
+            HotkeyError = $"{HotkeyStartStop.DisplayText} is used twice – choose two different shortcuts.";
             return;
         }
         HotkeyError = string.Empty;
@@ -936,7 +975,7 @@ public partial class MainViewModel : ObservableObject, IEditorHost
 
     // ================================================================ Updates (GitHub Releases)
 
-    /// <summary>Das Fenster schließt sich daraufhin ohne weitere Rückfrage (Update wird installiert).</summary>
+    /// <summary>The window then closes without asking again (the update is being installed).</summary>
     public event EventHandler? ShutdownRequested;
 
     [ObservableProperty]
@@ -944,7 +983,7 @@ public partial class MainViewModel : ObservableObject, IEditorHost
     [NotifyCanExecuteChangedFor(nameof(InstallUpdateCommand), nameof(SkipUpdateCommand), nameof(DismissUpdateCommand), nameof(OpenReleasePageCommand))]
     private UpdateInfo? _availableUpdate;
 
-    /// <summary>Ergebnis der letzten Prüfung bzw. Download-Fortschritt (Einstellungen → Updates).</summary>
+    /// <summary>Result of the last check or the download progress (Settings → Updates).</summary>
     [ObservableProperty]
     private string _updateStatus = string.Empty;
 
@@ -955,7 +994,7 @@ public partial class MainViewModel : ObservableObject, IEditorHost
     public bool HasUpdate => AvailableUpdate is not null;
 
     public string UpdateBannerText => AvailableUpdate is { } u
-        ? $"StepTrail {u.Version} ist verfügbar (installiert: {AppVersion})."
+        ? $"StepTrail {u.Version} is available (installed: {AppVersion})."
         : string.Empty;
 
     public bool CheckForUpdatesOnStartup
@@ -969,36 +1008,16 @@ public partial class MainViewModel : ObservableObject, IEditorHost
         }
     }
 
-    /// <summary>Eingabefeld in den Einstellungen; leer = Standard aus der App.</summary>
-    public string UpdateRepository
-    {
-        get => string.IsNullOrEmpty(_settings.Current.UpdateRepository) ? UpdateService.DefaultRepository : _settings.Current.UpdateRepository;
-        set
-        {
-            string text = value?.Trim() ?? string.Empty;
-            if (text.Length == 0 || text == UpdateService.DefaultRepository)
-            {
-                SaveSetting(s => s.UpdateRepository = string.Empty);
-                UpdateStatus = string.Empty;
-            }
-            else if (UpdateService.NormalizeRepository(text) is { } repo)
-            {
-                SaveSetting(s => s.UpdateRepository = repo);
-                UpdateStatus = string.Empty;
-            }
-            else
-            {
-                UpdateStatus = "Bitte als „Besitzer/Name“ angeben, z. B. „meinname/StepTrail“.";
-            }
-            OnPropertyChanged();
-        }
-    }
+    /// <summary>
+    /// Fixed update source, built into the app (StepTrail.csproj, &lt;AssemblyMetadata Include="UpdateRepository"&gt;).
+    /// Users can't change it; a fork changes it there.
+    /// </summary>
+    private static string? EffectiveUpdateRepository => UpdateService.NormalizeRepository(UpdateService.DefaultRepository);
 
-    private string? EffectiveUpdateRepository =>
-        UpdateService.NormalizeRepository(_settings.Current.UpdateRepository)
-        ?? UpdateService.NormalizeRepository(UpdateService.DefaultRepository);
+    /// <summary>Shown read-only in the settings.</summary>
+    public string UpdateSourceText => EffectiveUpdateRepository is { } repo ? $"github.com/{repo}" : "(none built in)";
 
-    /// <summary>Beim Programmstart, still: Fehler (offline, kein Release …) landen nur im Protokoll.</summary>
+    /// <summary>At startup, silently: errors (offline, no release …) only go to the log.</summary>
     public async Task CheckForUpdatesOnStartupAsync()
     {
         if (!_settings.Current.CheckForUpdates || EffectiveUpdateRepository is not { } repo) return;
@@ -1008,12 +1027,12 @@ public partial class MainViewModel : ObservableObject, IEditorHost
             if (update is not null && update.Version.ToString() != _settings.Current.SkippedUpdateVersion)
             {
                 AvailableUpdate = update;
-                Log.Info($"Update verfügbar: {update.Version} ({update.DownloadUrl})");
+                Log.Info($"Update available: {update.Version} ({update.DownloadUrl})");
             }
         }
         catch (Exception ex)
         {
-            Log.Error("Update-Prüfung beim Start fehlgeschlagen", ex);
+            Log.Error("Update check at startup failed", ex);
         }
     }
 
@@ -1024,25 +1043,25 @@ public partial class MainViewModel : ObservableObject, IEditorHost
     {
         if (EffectiveUpdateRepository is not { } repo)
         {
-            UpdateStatus = "Bitte zuerst das GitHub-Repository eintragen.";
+            UpdateStatus = "Enter the GitHub repository first.";
             return;
         }
 
         IsUpdating = true;
-        UpdateStatus = "Suche nach Updates …";
+        UpdateStatus = "Checking for updates …";
         try
         {
             var update = await UpdateService.CheckAsync(repo);
-            AvailableUpdate = update; // auch eine übersprungene Version wieder anbieten – hier wurde ausdrücklich gefragt
+            AvailableUpdate = update; // also offer a skipped version again – the user asked explicitly
             UpdateStatus = update is null
-                ? $"StepTrail {AppVersion} ist aktuell."
-                : $"Version {update.Version} ist verfügbar.";
+                ? $"StepTrail {AppVersion} is up to date."
+                : $"Version {update.Version} is available.";
         }
         catch (Exception ex)
         {
-            Log.Error("Update-Prüfung fehlgeschlagen", ex);
+            Log.Error("Update check failed", ex);
             UpdateStatus = ex is HttpRequestException or TaskCanceledException
-                ? "GitHub ist nicht erreichbar. Bitte die Internetverbindung prüfen."
+                ? "GitHub can't be reached. Check your internet connection."
                 : ex.Message;
         }
         finally
@@ -1059,14 +1078,14 @@ public partial class MainViewModel : ObservableObject, IEditorHost
         if (AvailableUpdate is not { } update) return;
         if (!IsIdle)
         {
-            _dialogs.ShowError("Bitte zuerst die laufende Aufnahme beenden.");
+            _dialogs.ShowError("Stop the running recording first.");
             return;
         }
-        if (!_dialogs.Confirm($"StepTrail {update.Version} jetzt herunterladen und installieren?\n\n" +
-                              "StepTrail wird dafür kurz beendet und danach automatisch neu gestartet."))
+        if (!_dialogs.Confirm($"Download and install StepTrail {update.Version} now?\n\n" +
+                              "StepTrail closes briefly and restarts automatically afterwards."))
             return;
 
-        // Offene Anleitung schließen (fragt ggf. nach dem Speichern) – danach darf nichts mehr verloren gehen.
+        // Close the open guide (asks to save if needed) – after that nothing can be lost.
         if (!CloseProject()) return;
 
         IsUpdating = true;
@@ -1074,20 +1093,20 @@ public partial class MainViewModel : ObservableObject, IEditorHost
         try
         {
             var progress = new Progress<double>(p =>
-                StatusText = UpdateStatus = $"Update wird heruntergeladen … {p:P0}");
+                StatusText = UpdateStatus = $"Downloading update … {p:P0}");
             string setup = await UpdateService.DownloadAsync(update, progress);
-            Log.Info($"Update {update.Version} heruntergeladen, Setup wird gestartet: {setup}");
-            StatusText = UpdateStatus = "Update wird installiert – StepTrail startet gleich neu …";
+            Log.Info($"Update {update.Version} downloaded, starting setup: {setup}");
+            StatusText = UpdateStatus = "Installing update – StepTrail restarts in a moment …";
             UpdateService.LaunchInstaller(setup);
             ShutdownRequested?.Invoke(this, EventArgs.Empty);
         }
         catch (Exception ex)
         {
-            Log.Error("Update fehlgeschlagen", ex);
-            StatusText = UpdateStatus = "Update fehlgeschlagen.";
+            Log.Error("Update failed", ex);
+            StatusText = UpdateStatus = "Update failed.";
             _dialogs.ShowError(ex is System.ComponentModel.Win32Exception { NativeErrorCode: 1223 }
-                ? "Die Installation wurde abgebrochen."
-                : $"Das Update ist fehlgeschlagen: {ex.Message}");
+                ? "The installation was canceled."
+                : $"The update failed: {ex.Message}");
         }
         finally
         {
@@ -1101,7 +1120,7 @@ public partial class MainViewModel : ObservableObject, IEditorHost
     {
         if (AvailableUpdate is { } update) SaveSetting(s => s.SkippedUpdateVersion = update.Version.ToString());
         AvailableUpdate = null;
-        StatusText = "Diese Version wird nicht mehr angeboten. Einstellungen → Updates sucht trotzdem danach.";
+        StatusText = "This version won't be offered again. Settings → Updates still finds it.";
     }
 
     [RelayCommand(CanExecute = nameof(HasUpdate))]
@@ -1114,7 +1133,7 @@ public partial class MainViewModel : ObservableObject, IEditorHost
             Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
     }
 
-    // ================================================================ Zuletzt geöffnet
+    // ================================================================ Recent guides
 
     private const int MaxRecentFiles = 8;
 
@@ -1142,7 +1161,7 @@ public partial class MainViewModel : ObservableObject, IEditorHost
         if (path.EndsWith(StepGuidePackage.Extension, StringComparison.OrdinalIgnoreCase))
             return new RecentEntry(path, Path.GetFileNameWithoutExtension(path), Path.GetDirectoryName(path) ?? path);
 
-        // Aufnahmeordner heißen nach Datum – der Titel aus project.json ist aussagekräftiger.
+        // Recording folders are named by date – the title from project.json says more.
         string label = Path.GetFileName(Path.TrimEndingDirectorySeparator(path));
         try
         {
@@ -1153,7 +1172,7 @@ public partial class MainViewModel : ObservableObject, IEditorHost
         }
         catch (Exception)
         {
-            // Ordner fehlt oder Datei defekt: Ordnernamen anzeigen, Fehler erst beim Öffnen melden.
+            // Folder missing or file broken: show the folder name, report the error only when opening.
         }
         return new RecentEntry(path, label, path);
     }
@@ -1167,7 +1186,7 @@ public partial class MainViewModel : ObservableObject, IEditorHost
             : File.Exists(Path.Combine(path, ProjectStorage.ProjectFileName));
         if (!exists)
         {
-            _dialogs.ShowError($"Die Anleitung wurde nicht gefunden und wird aus der Liste entfernt:\n{path}");
+            _dialogs.ShowError($"The guide wasn't found and will be removed from the list:\n{path}");
             SaveSetting(s => s.RecentFiles.RemoveAll(p => string.Equals(p, path, StringComparison.OrdinalIgnoreCase)));
             RefreshRecentFiles();
             return;
@@ -1182,12 +1201,12 @@ public partial class MainViewModel : ObservableObject, IEditorHost
         RefreshRecentFiles();
     }
 
-    // ================================================================ Ordner, Info, Fenster
+    // ================================================================ Folders, info, window
 
     [RelayCommand(CanExecute = nameof(CanStart))]
     private void ChangeOutputFolder()
     {
-        string? folder = _dialogs.PickFolder("Ordner für neue Aufnahmen wählen", OutputFolder);
+        string? folder = _dialogs.PickFolder("Choose a folder for new recordings", OutputFolder);
         if (folder is null) return;
         SaveSetting(s => s.OutputFolder = folder);
         OutputFolder = _settings.Current.GetEffectiveOutputFolder();

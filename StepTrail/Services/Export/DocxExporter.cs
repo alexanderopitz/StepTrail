@@ -8,15 +8,15 @@ using PIC = DocumentFormat.OpenXml.Drawing.Pictures;
 namespace StepTrail.Services.Export;
 
 /// <summary>
-/// Word-Dokument (A4) mit echten Formatvorlagen: Schritte sind „Überschrift 2“ und erscheinen damit im
-/// Navigationsbereich und in einem Inhaltsverzeichnis. Kein installiertes Office nötig.
+/// Word document (A4) with real styles: steps use "Heading 2" and therefore show up in the
+/// navigation pane and in a table of contents. No installed Office needed.
 /// </summary>
 public static class DocxExporter
 {
-    private const long EmuPerPixel = 9525;          // bei 96 dpi
+    private const long EmuPerPixel = 9525;          // at 96 dpi
     private const long EmuPerCm = 360000;
-    private const long MaxImageWidth = 165 * EmuPerCm / 10;  // 16,5 cm (Satzspiegel 17 cm)
-    private const long MaxImageHeight = 19 * EmuPerCm;       // ein Schritt passt immer auf eine Seite
+    private const long MaxImageWidth = 165 * EmuPerCm / 10;  // 16.5 cm (text area 17 cm)
+    private const long MaxImageHeight = 19 * EmuPerCm;       // a step always fits on one page
 
     public static void Export(ExportGuide guide, string path)
     {
@@ -50,7 +50,7 @@ public static class DocxExporter
         main.Document.Save();
     }
 
-    // ------------------------------------------------------------ Absätze
+    // ------------------------------------------------------------ Paragraphs
 
     private static Paragraph StyledParagraph(string styleId, string text) =>
         new(new ParagraphProperties(new ParagraphStyleId { Val = styleId }),
@@ -83,17 +83,17 @@ public static class DocxExporter
         cx = (long)(cx * scale);
         cy = (long)(cy * scale);
 
-        string name = $"Schritt {step.Number}";
+        string name = $"Step {step.Number}";
         var inline = new DW.Inline(
             new DW.Extent { Cx = cx, Cy = cy },
             new DW.EffectExtent { LeftEdge = 0, TopEdge = 0, RightEdge = 0, BottomEdge = 0 },
-            new DW.DocProperties { Id = id, Name = name, Description = $"Bildschirmfoto zu Schritt {step.Number}" },
+            new DW.DocProperties { Id = id, Name = name, Description = $"Screenshot for step {step.Number}" },
             new DW.NonVisualGraphicFrameDrawingProperties(new A.GraphicFrameLocks { NoChangeAspect = true }),
             new A.Graphic(
                 new A.GraphicData(
                     new PIC.Picture(
                         new PIC.NonVisualPictureProperties(
-                            new PIC.NonVisualDrawingProperties { Id = 0, Name = $"schritt-{step.Number}.png" },
+                            new PIC.NonVisualDrawingProperties { Id = 0, Name = $"step-{step.Number}.png" },
                             new PIC.NonVisualPictureDrawingProperties()),
                         new PIC.BlipFill(
                             new A.Blip { Embed = relationshipId },
@@ -103,7 +103,7 @@ public static class DocxExporter
                                 new A.Offset { X = 0, Y = 0 },
                                 new A.Extents { Cx = cx, Cy = cy }),
                             new A.PresetGeometry(new A.AdjustValueList()) { Preset = A.ShapeTypeValues.Rectangle },
-                            // feiner grauer Rahmen, damit helle Screenshots nicht im Weiß verschwimmen
+                            // thin gray border so light screenshots don't blend into the white
                             new A.Outline(new A.SolidFill(new A.RgbColorModelHex { Val = "DADCE0" })) { Width = 9525 })))
                 { Uri = "http://schemas.openxmlformats.org/drawingml/2006/picture" }))
         {
@@ -118,25 +118,25 @@ public static class DocxExporter
 
     private static SectionProperties SectionProperties(MainDocumentPart main)
     {
-        // Fußzeile „Seite X von Y“
+        // Footer "Page X of Y"
         var footerPart = main.AddNewPart<FooterPart>();
         footerPart.Footer = new Footer(
             new Paragraph(
                 new ParagraphProperties(new ParagraphStyleId { Val = "Meta" }, new Justification { Val = JustificationValues.Center }),
-                new Run(new Text("Seite ") { Space = SpaceProcessingModeValues.Preserve }),
+                new Run(new Text("Page ") { Space = SpaceProcessingModeValues.Preserve }),
                 new SimpleField(new Run(new Text("1"))) { Instruction = " PAGE " },
-                new Run(new Text(" von ") { Space = SpaceProcessingModeValues.Preserve }),
+                new Run(new Text(" of ") { Space = SpaceProcessingModeValues.Preserve }),
                 new SimpleField(new Run(new Text("1"))) { Instruction = " NUMPAGES " }));
         footerPart.Footer.Save();
 
-        // A4 hoch, 2 cm Ränder
+        // A4 portrait, 2 cm margins
         return new SectionProperties(
             new FooterReference { Type = HeaderFooterValues.Default, Id = main.GetIdOfPart(footerPart) },
             new PageSize { Width = 11906, Height = 16838 },
             new PageMargin { Top = 1134, Bottom = 1134, Left = 1134, Right = 1134, Header = 567, Footer = 567, Gutter = 0 });
     }
 
-    // ------------------------------------------------------------ Formatvorlagen
+    // ------------------------------------------------------------ Styles
 
     private static void AddStyles(MainDocumentPart main)
     {
@@ -147,7 +147,7 @@ public static class DocxExporter
                     new RunFonts { Ascii = "Segoe UI", HighAnsi = "Segoe UI", ComplexScript = "Segoe UI", EastAsia = "Segoe UI" },
                     new FontSize { Val = "21" },
                     new FontSizeComplexScript { Val = "21" },
-                    new Languages { Val = "de-DE" })),
+                    new Languages { Val = "en-US" })),
                 new ParagraphPropertiesDefault(new ParagraphPropertiesBaseStyle(
                     new SpacingBetweenLines { After = "120", Line = "276", LineRule = LineSpacingRuleValues.Auto }))),
 
@@ -171,7 +171,7 @@ public static class DocxExporter
                 new StyleRunProperties(new Color { Val = "5F6368" }, new FontSize { Val = "19" }, new FontSizeComplexScript { Val = "19" }))
             { Type = StyleValues.Paragraph, StyleId = "Meta" },
 
-            // Eingebaute „Überschrift 2“ (Name „heading 2“), damit Word sie als Gliederungsebene erkennt.
+            // Built-in "Heading 2" (name "heading 2") so Word recognizes it as an outline level.
             new Style(
                 new StyleName { Val = "heading 2" },
                 new BasedOn { Val = "Normal" },
@@ -187,7 +187,7 @@ public static class DocxExporter
             { Type = StyleValues.Paragraph, StyleId = "Heading2" },
 
             new Style(
-                new StyleName { Val = "StepTrail Notiz" },
+                new StyleName { Val = "StepTrail Note" },
                 new BasedOn { Val = "Normal" },
                 new StyleParagraphProperties(
                     new KeepNext(),
@@ -197,7 +197,7 @@ public static class DocxExporter
             { Type = StyleValues.Paragraph, StyleId = "Notes" },
 
             new Style(
-                new StyleName { Val = "StepTrail Bild" },
+                new StyleName { Val = "StepTrail Picture" },
                 new BasedOn { Val = "Normal" },
                 new StyleParagraphProperties(new KeepLines(), new SpacingBetweenLines { After = "240" }))
             { Type = StyleValues.Paragraph, StyleId = "Picture" });
@@ -205,7 +205,7 @@ public static class DocxExporter
         part.Styles.Save();
     }
 
-    /// <summary>Steuerzeichen sind in XML verboten und würden den Export abbrechen.</summary>
+    /// <summary>Control characters are forbidden in XML and would abort the export.</summary>
     private static string XmlSafe(string text) =>
         new(text.Where(c => c is '\t' or '\n' or '\r' || (c >= 0x20 && c != 0xFFFE && c != 0xFFFF)).ToArray());
 }

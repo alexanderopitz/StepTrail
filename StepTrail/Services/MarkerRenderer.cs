@@ -5,7 +5,7 @@ using StepTrail.Models;
 
 namespace StepTrail.Services;
 
-/// <summary>Zeichnet die Klickmarkierung (GDI+). Das komplette Schrittbild erzeugt <see cref="StepImageRenderer"/>.</summary>
+/// <summary>Draws the click marker (GDI+). The complete step image is produced by <see cref="StepImageRenderer"/>.</summary>
 public static class MarkerRenderer
 {
     public static void Draw(Graphics g, MarkerData marker, StepKind kind, PixelPoint? clickPoint)
@@ -16,7 +16,7 @@ public static class MarkerRenderer
         float thickness = (float)Math.Max(1, marker.Thickness);
         var rect = new RectangleF((float)marker.X, (float)marker.Y, (float)marker.Width, (float)marker.Height);
 
-        // Heller Halo sorgt für Kontrast auf dunklen und farbigen Hintergründen.
+        // A light halo provides contrast on dark and colored backgrounds.
         using var halo = new Pen(Color.FromArgb(200, Color.White), thickness + 3);
         using var pen = new Pen(color, thickness);
 
@@ -25,7 +25,7 @@ public static class MarkerRenderer
 
         if (kind == StepKind.DoubleClick)
         {
-            // Doppelklick: zweiter, innerer Ring
+            // Double click: a second, inner ring
             float inset = thickness * 2.5f;
             var inner = RectangleF.Inflate(rect, -inset, -inset);
             if (inner.Width > 2 && inner.Height > 2)
@@ -37,14 +37,14 @@ public static class MarkerRenderer
 
         if (clickPoint is not null)
         {
-            // Kleiner Punkt an der exakten Klickstelle
+            // Small dot at the exact click point
             float r = Math.Max(3f, thickness * 0.9f);
             using var dot = new SolidBrush(Color.FromArgb(220, color));
             g.FillEllipse(dot, clickPoint.X - r, clickPoint.Y - r, r * 2, r * 2);
 
             if (kind == StepKind.RightClick)
             {
-                // Rechtsklick: kleines "R" neben der Markierung
+                // Right click: small "R" next to the marker
                 using var font = new Font("Segoe UI", Math.Max(9f, thickness * 3f), FontStyle.Bold, GraphicsUnit.Pixel);
                 using var textBrush = new SolidBrush(color);
                 g.DrawString("R", font, textBrush, rect.Right + 2, rect.Top - 2);
@@ -60,7 +60,7 @@ public static class MarkerRenderer
             g.DrawRectangle(pen, rect.X, rect.Y, rect.Width, rect.Height);
     }
 
-    /// <summary>Akzeptiert #RRGGBB und #AARRGGBB.</summary>
+    /// <summary>Accepts #RRGGBB and #AARRGGBB.</summary>
     public static Color ParseColor(string? value, Color fallback)
     {
         if (string.IsNullOrWhiteSpace(value)) return fallback;

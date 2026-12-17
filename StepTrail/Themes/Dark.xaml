@@ -1,0 +1,22 @@
+<!-- Slate theme, dark. Every brush here has a counterpart with the same key in Light.xaml. -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <SolidColorBrush x:Key="AccentBrush" Color="#FF6B76EA" />
+    <SolidColorBrush x:Key="AccentHoverBrush" Color="#FF7E88F2" />
+    <SolidColorBrush x:Key="OnAccentBrush" Color="#FFFFFFFF" />
+
+    <SolidColorBrush x:Key="WindowBackground" Color="#FF161B26" />
+    <SolidColorBrush x:Key="TextBrush" Color="#FFE6EAF2" />
+    <SolidColorBrush x:Key="MutedText" Color="#FF9AA5BC" />
+    <SolidColorBrush x:Key="ToolbarBackground" Color="#FF1C2231" />
+    <SolidColorBrush x:Key="PanelBackground" Color="#FF1A2030" />
+    <SolidColorBrush x:Key="CanvasBackground" Color="#FF10141D" />
+    <SolidColorBrush x:Key="CardBackground" Color="#FF1C2231" />
+    <SolidColorBrush x:Key="BorderBrush" Color="#FF2C3445" />
+    <SolidColorBrush x:Key="HoverBackground" Color="#FF262D3E" />
+
+    <SolidColorBrush x:Key="SelectionBrush" Color="#FF8F98F4" />
+    <SolidColorBrush x:Key="SelectionBackground" Color="#FF262D52" />
+    <SolidColorBrush x:Key="BannerBackground" Color="#FF232A4C" />
+    <SolidColorBrush x:Key="WarningText" Color="#FFF28B82" />
+</ResourceDictionary>

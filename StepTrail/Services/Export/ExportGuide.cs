@@ -12,37 +12,43 @@ public enum ExportFormat
     Docx,
     Pdf,
     Markdown,
+    /// <summary>One PNG image per step in a folder.</summary>
+    Png,
+    /// <summary>One JPEG image per step in a folder.</summary>
+    Jpeg,
 }
 
-/// <summary>Ein Schritt, fertig für den Export: Text + gerendertes Bild (PNG) mit allen Anmerkungen.</summary>
+/// <summary>A step ready for export: text + rendered image (PNG) with all annotations.</summary>
 public sealed record ExportStep(int Number, string Text, string Notes, byte[]? Png, int ImageWidth, int ImageHeight);
 
-/// <summary>Formatunabhängiger Inhalt einer Anleitung – alle Exporter arbeiten nur hiermit.</summary>
+/// <summary>Format-independent content of a guide – all exporters work only with this.</summary>
 public sealed record ExportGuide(string Title, DateTime CreatedAt, IReadOnlyList<ExportStep> Steps)
 {
-    public static readonly CultureInfo German = CultureInfo.GetCultureInfo("de-DE");
+    public static readonly CultureInfo English = CultureInfo.GetCultureInfo("en-US");
 
-    public string DateText => CreatedAt.ToString("d. MMMM yyyy", German);
+    public string DateText => CreatedAt.ToString("MMMM d, yyyy", English);
 
-    public string MetaText => $"Erstellt am {DateText} · {Steps.Count} {(Steps.Count == 1 ? "Schritt" : "Schritte")}";
+    public string MetaText => $"Created on {DateText} · {Steps.Count} {(Steps.Count == 1 ? "step" : "steps")}";
 }
 
 public static class ExportPreparer
 {
     /// <summary>
-    /// Bilder werden für den Export auf diese Breite verkleinert: scharf genug für Druck und Bildschirm,
-    /// aber deutlich kleinere Dateien als volle 4K-Screenshots.
+    /// Images are scaled down to this width for export: sharp enough for print and screen,
+    /// but much smaller files than full 4K screenshots.
     /// </summary>
     public const int MaxImageWidth = 1600;
 
-    public static ExportGuide Prepare(GuideProject project, string folder, IProgress<string>? progress, CancellationToken token)
+    /// <param name="maxImageWidth">Images wider than this are scaled down; <see cref="int.MaxValue"/> keeps the full resolution.</param>
+    public static ExportGuide Prepare(GuideProject project, string folder, IProgress<string>? progress, CancellationToken token,
+        int maxImageWidth = MaxImageWidth)
     {
         var steps = new List<ExportStep>(project.Steps.Count);
         for (int i = 0; i < project.Steps.Count; i++)
         {
             token.ThrowIfCancellationRequested();
             var step = project.Steps[i];
-            progress?.Report($"Bereite Schritt {i + 1} von {project.Steps.Count} vor …");
+            progress?.Report($"Preparing step {i + 1} of {project.Steps.Count} …");
 
             byte[]? png = null;
             int width = 0, height = 0;
@@ -51,18 +57,18 @@ public static class ExportPreparer
             {
                 using var source = PreviewRenderer.LoadBitmap(imagePath);
                 using var rendered = StepImageRenderer.Render(source, step);
-                using var scaled = Downscale(rendered, MaxImageWidth);
+                using var scaled = Downscale(rendered, maxImageWidth);
                 using var stream = new MemoryStream();
                 scaled.Save(stream, ImageFormat.Png);
                 png = stream.ToArray();
                 (width, height) = (scaled.Width, scaled.Height);
             }
 
-            string text = string.IsNullOrWhiteSpace(step.Text) ? $"Schritt {i + 1}" : step.Text.Trim();
+            string text = string.IsNullOrWhiteSpace(step.Text) ? $"Step {i + 1}" : step.Text.Trim();
             steps.Add(new ExportStep(i + 1, text, step.Notes?.Trim() ?? string.Empty, png, width, height));
         }
 
-        string title = string.IsNullOrWhiteSpace(project.Title) ? "Anleitung" : project.Title.Trim();
+        string title = string.IsNullOrWhiteSpace(project.Title) ? "Guide" : project.Title.Trim();
         return new ExportGuide(title, project.CreatedAt, steps);
     }
 
@@ -77,22 +83,22 @@ public static class ExportPreparer
         g.PixelOffsetMode = PixelOffsetMode.HighQuality;
         g.SmoothingMode = SmoothingMode.HighQuality;
         using var attributes = new ImageAttributes();
-        attributes.SetWrapMode(WrapMode.TileFlipXY); // keine hellen Ränder durch Interpolation
+        attributes.SetWrapMode(WrapMode.TileFlipXY); // no light edges from interpolation
         g.DrawImage(image, new Rectangle(0, 0, maxWidth, height), 0, 0, image.Width, image.Height, GraphicsUnit.Pixel, attributes);
         return result;
     }
 
-    /// <summary>Dateiname aus dem Titel, ohne für Windows verbotene Zeichen.</summary>
+    /// <summary>File name from the title, without characters Windows forbids.</summary>
     public static string SafeFileName(string title)
     {
         var invalid = Path.GetInvalidFileNameChars();
         var cleaned = new string(title.Select(c => invalid.Contains(c) ? '_' : c).ToArray()).Trim().TrimEnd('.');
         if (cleaned.Length > 80) cleaned = cleaned[..80].Trim();
-        return cleaned.Length == 0 ? "Anleitung" : cleaned;
+        return cleaned.Length == 0 ? "Guide" : cleaned;
     }
 }
 
-/// <summary>Führt einen Export im Hintergrund aus.</summary>
+/// <summary>Runs an export in the background.</summary>
 public static class ExportService
 {
     public static string FileExtension(ExportFormat format) => format switch
@@ -106,9 +112,9 @@ public static class ExportService
 
     public static string DialogFilter(ExportFormat format) => format switch
     {
-        ExportFormat.Html => "HTML-Datei (*.html)|*.html",
-        ExportFormat.Docx => "Word-Dokument (*.docx)|*.docx",
-        ExportFormat.Pdf => "PDF-Dokument (*.pdf)|*.pdf",
+        ExportFormat.Html => "HTML file (*.html)|*.html",
+        ExportFormat.Docx => "Word document (*.docx)|*.docx",
+        ExportFormat.Pdf => "PDF document (*.pdf)|*.pdf",
         ExportFormat.Markdown => "Markdown (*.md)|*.md",
         _ => throw new ArgumentOutOfRangeException(nameof(format)),
     };
@@ -119,18 +125,33 @@ public static class ExportService
         ExportFormat.Docx => "Word",
         ExportFormat.Pdf => "PDF",
         ExportFormat.Markdown => "Markdown",
+        ExportFormat.Png => "PNG images",
+        ExportFormat.Jpeg => "JPEG images",
         _ => format.ToString(),
     };
 
-    /// <param name="project">Eine Kopie – wird im Hintergrund gelesen.</param>
+    /// <summary>Image formats write one file per step into a folder instead of a single file.</summary>
+    public static bool IsImageFormat(ExportFormat format) => format is ExportFormat.Png or ExportFormat.Jpeg;
+
+    /// <param name="project">A copy – read in the background.</param>
+    /// <param name="targetPath">The file to write, or for image formats the folder for the images.</param>
     public static Task ExportAsync(ExportFormat format, GuideProject project, string folder, string targetPath,
         IProgress<string>? progress, CancellationToken token = default) =>
         Task.Run(() =>
         {
-            var guide = ExportPreparer.Prepare(project, folder, progress, token);
-            progress?.Report($"Schreibe {DisplayName(format)}-Datei …");
+            if (IsImageFormat(format))
+            {
+                // Single images keep the full screenshot resolution.
+                var images = ExportPreparer.Prepare(project, folder, progress, token, int.MaxValue);
+                progress?.Report($"Writing {DisplayName(format)} …");
+                ImageExporter.Export(images, targetPath, format);
+                return;
+            }
 
-            // Erst in eine Temp-Datei, damit eine bestehende Datei bei einem Fehler nicht zerstört wird.
+            var guide = ExportPreparer.Prepare(project, folder, progress, token);
+            progress?.Report($"Writing {DisplayName(format)} file …");
+
+            // Write to a temp file first so an existing file isn't destroyed on error.
             string temp = targetPath + ".tmp";
             try
             {

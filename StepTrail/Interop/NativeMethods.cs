@@ -4,12 +4,12 @@ using System.Text;
 namespace StepTrail.Interop;
 
 /// <summary>
-/// Win32-Aufrufe, die WPF nicht von Haus aus anbietet.
-/// Da die App Per-Monitor-DPI-aware V2 ist, sind alle Koordinaten physische Bildschirmpixel.
+/// Win32 calls that WPF doesn't offer out of the box.
+/// Since the app is per-monitor DPI aware V2, all coordinates are physical screen pixels.
 /// </summary>
 internal static class NativeMethods
 {
-    // Hooks / Nachrichten
+    // Hooks / messages
     public const int WH_MOUSE_LL = 14;
     public const int WM_LBUTTONDOWN = 0x0201;
     public const int WM_RBUTTONDOWN = 0x0204;
@@ -17,7 +17,7 @@ internal static class NativeMethods
     public const int WM_HOTKEY = 0x0312;
     public const uint PM_NOREMOVE = 0x0000;
 
-    // Fenster
+    // Windows
     public const uint GA_ROOT = 2;
     public const int GWL_EXSTYLE = -20;
     public const long WS_EX_TOOLWINDOW = 0x00000080L;
@@ -29,7 +29,7 @@ internal static class NativeMethods
     public const uint WDA_MONITOR = 0x01;
     public const uint WDA_EXCLUDEFROMCAPTURE = 0x11;
 
-    // Monitore / Systemmetriken
+    // Monitors / system metrics
     public const uint MONITOR_DEFAULTTONEAREST = 2;
     public const int SM_CXDOUBLECLK = 36;
     public const int SM_CYDOUBLECLK = 37;
@@ -97,7 +97,7 @@ internal static class NativeMethods
         public uint lPrivate;
     }
 
-    /// <summary>Gemeinsame Signatur für WH_MOUSE_LL und WH_KEYBOARD_LL.</summary>
+    /// <summary>Shared signature for WH_MOUSE_LL and WH_KEYBOARD_LL.</summary>
     public delegate IntPtr LowLevelHookProc(int nCode, IntPtr wParam, IntPtr lParam);
 
     // ---- Hooks & Message-Loop -------------------------------------------------
@@ -129,7 +129,7 @@ internal static class NativeMethods
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool PostThreadMessage(uint idThread, uint msg, IntPtr wParam, IntPtr lParam);
 
-    // ---- Fenster ------------------------------------------------------------
+    // ---- Windows ------------------------------------------------------------
 
     [DllImport("user32.dll")]
     public static extern IntPtr WindowFromPoint(POINT point);
@@ -184,14 +184,14 @@ internal static class NativeMethods
         else SetWindowLong32(hWnd, nIndex, unchecked((int)value));
     }
 
-    // ---- Tastatur ---------------------------------------------------------------
+    // ---- Keyboard ---------------------------------------------------------------
 
     public const int WH_KEYBOARD_LL = 13;
     public const int WM_KEYDOWN = 0x0100;
     public const int WM_SYSKEYDOWN = 0x0104;
     public const uint LLKHF_EXTENDED = 0x01;
     public const uint LLKHF_ALTDOWN = 0x20;
-    public const uint TOUNICODE_NO_STATE_CHANGE = 0x04; // ab Windows 10 1607: Tastaturzustand (Tottasten) nicht verändern
+    public const uint TOUNICODE_NO_STATE_CHANGE = 0x04; // Windows 10 1607+: don't change the keyboard state (dead keys)
 
     [StructLayout(LayoutKind.Sequential)]
     public struct KBDLLHOOKSTRUCT
@@ -215,8 +215,8 @@ internal static class NativeMethods
     [DllImport("user32.dll")]
     public static extern IntPtr GetKeyboardLayout(uint idThread);
 
-    // CharSet.Unicode ist hier Pflicht: sonst wird der char[]-Puffer als 1-Byte-ANSI gemarshallt,
-    // Windows schreibt aber UTF-16 hinein -> Heap-Beschädigung (Absturz 0xc0000374).
+    // CharSet.Unicode is mandatory here: otherwise the char[] buffer is marshalled as 1-byte ANSI,
+    // but Windows writes UTF-16 into it -> heap corruption (crash 0xc0000374).
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     public static extern int ToUnicodeEx(uint wVirtKey, uint wScanCode, byte[] lpKeyState,
         [Out, MarshalAs(UnmanagedType.LPArray, SizeParamIndex = 4)] char[] pwszBuff, int cchBuff, uint wFlags, IntPtr dwhkl);
@@ -244,7 +244,7 @@ internal static class NativeMethods
     public static extern bool BitBlt(IntPtr hdcDest, int xDest, int yDest, int width, int height,
         IntPtr hdcSrc, int xSrc, int ySrc, uint rop);
 
-    // ---- Monitore / System --------------------------------------------------
+    // ---- Monitors / system --------------------------------------------------
 
     [DllImport("user32.dll")]
     public static extern IntPtr MonitorFromPoint(POINT pt, uint dwFlags);
@@ -269,7 +269,7 @@ internal static class NativeMethods
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool UnregisterHotKey(IntPtr hWnd, int id);
 
-    // ---- Hilfsfunktionen ------------------------------------------------------
+    // ---- Helpers ------------------------------------------------------
 
     public static string GetWindowTitle(IntPtr hWnd)
     {

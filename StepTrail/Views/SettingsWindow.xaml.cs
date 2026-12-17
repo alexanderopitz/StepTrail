@@ -2,7 +2,7 @@ using System.Windows;
 
 namespace StepTrail.Views;
 
-/// <summary>Aufnahme-Einstellungen. DataContext = MainViewModel; Änderungen werden sofort gespeichert.</summary>
+/// <summary>Settings. DataContext = MainViewModel; changes are saved immediately.</summary>
 public partial class SettingsWindow : Window
 {
     public SettingsWindow()

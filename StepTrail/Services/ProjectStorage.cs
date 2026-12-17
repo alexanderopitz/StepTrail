@@ -6,8 +6,8 @@ using StepTrail.Models;
 namespace StepTrail.Services;
 
 /// <summary>
-/// Speichert eine Aufnahme als Ordner mit project.json + images\*.png.
-/// Dieselbe Struktur wird später (Phase 4) als .stepguide-ZIP verpackt.
+/// Stores a recording as a folder with project.json + images\*.png.
+/// The same structure is packed into a .stepguide ZIP.
 /// </summary>
 public sealed class ProjectStorage
 {
@@ -19,7 +19,7 @@ public sealed class ProjectStorage
         WriteIndented = true,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         Converters = { new JsonStringEnumConverter() },
-        // Umlaute und Anführungszeichen lesbar speichern (Datei wird nie in HTML eingebettet).
+        // Store non-ASCII characters and quotes readably (the file is never embedded in HTML).
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
 
@@ -40,7 +40,7 @@ public sealed class ProjectStorage
         string target = Path.Combine(folder, ProjectFileName);
         string temp = target + ".tmp";
 
-        // Erst in Temp-Datei schreiben, dann ersetzen: kein halb geschriebenes project.json bei Absturz.
+        // Write to a temp file first, then replace: no half-written project.json after a crash.
         using (var stream = File.Create(temp))
             JsonSerializer.Serialize(stream, project, JsonOptions);
         File.Move(temp, target, overwrite: true);
@@ -53,11 +53,11 @@ public sealed class ProjectStorage
         using (var stream = File.OpenRead(file))
         {
             project = JsonSerializer.Deserialize<GuideProject>(stream, JsonOptions)
-                      ?? throw new InvalidDataException("project.json ist leer oder ungültig.");
+                      ?? throw new InvalidDataException("project.json is empty or invalid.");
         }
 
-        // Bildpfade stammen aus der Datei und könnten manipuliert sein (z. B. "..\..\irgendwas").
-        // Nur das eigene Schema images/<guid>.png zulassen, alles andere ignorieren.
+        // Image paths come from the file and could be manipulated (e.g. "..\..\anything").
+        // Only allow our own scheme images/<guid>.png, ignore everything else.
         project.Steps ??= [];
         foreach (var step in project.Steps)
         {

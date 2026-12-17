@@ -4,14 +4,14 @@ using System.Text;
 namespace StepTrail.Services;
 
 /// <summary>
-/// Sorgt dafür, dass StepTrail pro Benutzersitzung nur einmal läuft (globale Hotkeys und Maus-Hook
-/// gibt es nur einmal). Eine zweite Instanz reicht ihre Kommandozeile (z. B. eine .stepguide-Datei)
-/// über eine Named Pipe an die erste weiter und beendet sich.
-/// Die Pipe ist mit <see cref="PipeOptions.CurrentUserOnly"/> auf den eigenen Benutzer beschränkt.
+/// Makes sure StepTrail runs only once per user session (global hotkeys and the mouse hook
+/// exist only once). A second instance passes its command line (e.g. a .stepguide file)
+/// to the first one via a named pipe and exits.
+/// The pipe is restricted to the current user with <see cref="PipeOptions.CurrentUserOnly"/>.
 /// </summary>
 public sealed class SingleInstance : IDisposable
 {
-    /// <summary>Gleicher Name wie AppMutex im Installer – so erkennt das Setup eine laufende App.</summary>
+    /// <summary>Same name as AppMutex in the installer – that's how setup detects a running app.</summary>
     public const string MutexName = "StepTrail.SingleInstance";
 
     private const int MaxMessageLength = 32 * 1024;
@@ -28,7 +28,7 @@ public sealed class SingleInstance : IDisposable
 
     public bool IsFirstInstance { get; }
 
-    /// <summary>Übergibt den Pfad (oder leer = nur nach vorn holen) an die laufende Instanz.</summary>
+    /// <summary>Passes the path (or empty = just bring to front) to the running instance.</summary>
     public static bool SendToFirstInstance(string? argument)
     {
         try
@@ -41,12 +41,12 @@ public sealed class SingleInstance : IDisposable
         }
         catch (Exception ex)
         {
-            Log.Error("Übergabe an laufende Instanz fehlgeschlagen", ex);
+            Log.Error("Handing over to the running instance failed", ex);
             return false;
         }
     }
 
-    /// <summary>Nimmt Nachrichten weiterer Instanzen entgegen (Rückruf auf einem Hintergrund-Thread).</summary>
+    /// <summary>Receives messages from further instances (callback on a background thread).</summary>
     public void Listen(Action<string> onMessage)
     {
         var token = _cts.Token;
@@ -71,7 +71,7 @@ public sealed class SingleInstance : IDisposable
                 }
                 catch (Exception ex)
                 {
-                    Log.Error("Fehler beim Empfang von einer zweiten Instanz", ex);
+                    Log.Error("Error while receiving from a second instance", ex);
                     await Task.Delay(500, CancellationToken.None).ConfigureAwait(false);
                 }
             }

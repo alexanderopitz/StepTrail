@@ -6,8 +6,8 @@ using static StepTrail.Interop.NativeMethods;
 namespace StepTrail.Services;
 
 /// <summary>
-/// Globale Hotkeys über RegisterHotKey. Die Nachrichten (WM_HOTKEY) kommen
-/// am Fenster an, an das der Dienst angehängt wurde (das Hauptfenster).
+/// Global hotkeys via RegisterHotKey. The messages (WM_HOTKEY) arrive
+/// at the window the service is attached to (the main window).
 /// </summary>
 public sealed class HotkeyService : IDisposable
 {
@@ -21,10 +21,10 @@ public sealed class HotkeyService : IDisposable
         _source.AddHook(WndProc);
     }
 
-    /// <summary>Registriert einen Hotkey. false, wenn die Kombination schon von einer anderen App belegt ist.</summary>
+    /// <summary>Registers a hotkey. false if the combination is already taken by another app.</summary>
     public bool Register(int id, HotkeyGesture gesture, Action action)
     {
-        if (_source is null) throw new InvalidOperationException("Zuerst Attach() aufrufen.");
+        if (_source is null) throw new InvalidOperationException("Call Attach() first.");
 
         Unregister(id);
         if (!gesture.IsValid) return false;
@@ -42,7 +42,7 @@ public sealed class HotkeyService : IDisposable
         _actions.Remove(id);
     }
 
-    /// <summary>Alle Hotkeys freigeben (z. B. während im Einstellungsdialog ein neues Kürzel eingegeben wird).</summary>
+    /// <summary>Release all hotkeys (e.g. while a new shortcut is entered in the settings dialog).</summary>
     public void UnregisterAll()
     {
         foreach (int id in _actions.Keys.ToList()) Unregister(id);

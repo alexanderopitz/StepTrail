@@ -1,21 +1,21 @@
 namespace StepTrail.ViewModels;
 
-/// <summary>Trennt Dialoge (View) vom ViewModel, damit das ViewModel testbar bleibt.</summary>
+/// <summary>Separates dialogs (view) from the view model so the view model stays testable.</summary>
 public interface IDialogService
 {
-    /// <summary>Lässt den Benutzer eine .stepguide-Datei oder project.json auswählen; null bei Abbruch.</summary>
+    /// <summary>Lets the user pick a .stepguide file or project.json; null if canceled.</summary>
     string? PickProjectFile(string initialFolder);
 
-    /// <summary>Speichern-Dialog; null bei Abbruch.</summary>
+    /// <summary>Save dialog; null if canceled.</summary>
     string? PickSaveFile(string title, string filter, string defaultFileName, string? initialFolder);
 
-    /// <summary>Ordnerauswahl; null bei Abbruch.</summary>
+    /// <summary>Folder picker; null if canceled.</summary>
     string? PickFolder(string title, string? initialFolder);
 
-    /// <summary>Ungespeicherte Änderungen: speichern, verwerfen oder abbrechen?</summary>
+    /// <summary>Unsaved changes: save, discard or cancel?</summary>
     SaveChoice AskSaveChanges(string title);
 
-    /// <summary>Ja/Nein-Frage.</summary>
+    /// <summary>Yes/no question.</summary>
     bool Confirm(string message);
 
     void ShowError(string message);

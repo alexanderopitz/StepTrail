@@ -1,28 +1,28 @@
 namespace StepTrail.Models;
 
-/// <summary>Welche Maustaste hat der Hook gemeldet.</summary>
+/// <summary>Which mouse button the hook reported.</summary>
 public enum MouseButtonKind
 {
     Left,
     Right,
 }
 
-/// <summary>Art eines Schritts in der Anleitung.</summary>
+/// <summary>Kind of a step in the guide.</summary>
 public enum StepKind
 {
     LeftClick,
     RightClick,
     DoubleClick,
-    /// <summary>Zusammengefasste Tastatureingaben zwischen zwei Klicks.</summary>
+    /// <summary>Combined keyboard input between two clicks.</summary>
     KeyboardInput,
 }
 
-/// <summary>Was bei einem Klick aufgenommen wird.</summary>
+/// <summary>What is captured on a click.</summary>
 public enum CaptureMode
 {
-    /// <summary>Der komplette Monitor, auf dem geklickt wurde.</summary>
+    /// <summary>The entire monitor that was clicked on.</summary>
     Monitor,
-    /// <summary>Nur das Fenster (Top-Level), in das geklickt wurde.</summary>
+    /// <summary>Only the (top-level) window that was clicked.</summary>
     ActiveWindow,
 }
 
@@ -39,14 +39,23 @@ public enum RecordingState
     Paused,
 }
 
-/// <summary>Art einer Bildanmerkung im Editor.</summary>
+/// <summary>Kind of an image annotation in the editor.</summary>
 public enum AnnotationKind
 {
     Arrow,
     Rectangle,
     Text,
-    /// <summary>Bereich verpixeln (z. B. Namen, Kundendaten).</summary>
+    /// <summary>Pixelate an area (e.g. names, customer data).</summary>
     Pixelate,
-    /// <summary>Bereich mit Farbe (Standard: schwarz) abdecken.</summary>
+    /// <summary>Cover an area with a color (default: black).</summary>
     Blackout,
+}
+
+/// <summary>Color scheme of the app.</summary>
+public enum AppTheme
+{
+    /// <summary>Follow the Windows setting "Choose your app mode".</summary>
+    System,
+    Light,
+    Dark,
 }

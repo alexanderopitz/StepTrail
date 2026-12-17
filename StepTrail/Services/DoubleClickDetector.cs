@@ -4,10 +4,10 @@ using static StepTrail.Interop.NativeMethods;
 namespace StepTrail.Services;
 
 /// <summary>
-/// Der Low-Level-Hook liefert keine WM_LBUTTONDBLCLK-Nachrichten, nur zwei einzelne
-/// WM_LBUTTONDOWN. Diese Klasse erkennt den zweiten Klick eines Doppelklicks anhand
-/// der Systemeinstellungen (Doppelklickzeit und -toleranzbereich).
-/// Der zweite Klick erzeugt keinen neuen Schritt, sondern wertet den vorherigen auf.
+/// The low-level hook doesn't deliver WM_LBUTTONDBLCLK messages, only two separate
+/// WM_LBUTTONDOWN. This class detects the second click of a double click using
+/// the system settings (double-click time and tolerance area).
+/// The second click doesn't create a new step but upgrades the previous one.
 /// </summary>
 internal sealed class DoubleClickDetector
 {
@@ -16,7 +16,7 @@ internal sealed class DoubleClickDetector
     private readonly int _maxDy = Math.Max(1, GetSystemMetrics(SM_CYDOUBLECLK) / 2);
     private RawClick? _last;
 
-    /// <summary>true, wenn <paramref name="click"/> der zweite Klick eines Doppelklicks ist.</summary>
+    /// <summary>true if <paramref name="click"/> is the second click of a double click.</summary>
     public bool IsSecondClickOfDouble(in RawClick click)
     {
         if (click.Button == MouseButtonKind.Left
@@ -26,7 +26,7 @@ internal sealed class DoubleClickDetector
             && Math.Abs(click.X - last.X) <= _maxDx
             && Math.Abs(click.Y - last.Y) <= _maxDy)
         {
-            // Zurücksetzen, damit ein dritter Klick wieder als neuer Klick zählt.
+            // Reset so a third click counts as a new click again.
             _last = null;
             return true;
         }

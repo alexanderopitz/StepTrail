@@ -20,7 +20,7 @@ public partial class MainWindow : Window, IDialogService
     private bool _closeAfterStop;
     private bool _closeConfirmed;
 
-    // Drag & Drop in der Schrittliste
+    // Drag and drop in the step list
     private Point _dragStartPoint;
     private StepViewModel? _dragCandidate;
 
@@ -38,7 +38,7 @@ public partial class MainWindow : Window, IDialogService
         viewModel.RecordingStopped += OnRecordingStopped;
         viewModel.ShutdownRequested += (_, _) =>
         {
-            // Projekt ist bereits geschlossen (InstallUpdate), keine weitere Rückfrage.
+            // The project is already closed (InstallUpdate), no further question.
             _closeConfirmed = true;
             Close();
         };
@@ -57,7 +57,7 @@ public partial class MainWindow : Window, IDialogService
         RegisterHotkeys(showDialogOnFailure: false);
     }
 
-    /// <summary>Globale Kürzel (neu) registrieren. Belegte Kombinationen werden gemeldet.</summary>
+    /// <summary>(Re)register the global shortcuts. Combinations already taken are reported.</summary>
     private void RegisterHotkeys(bool showDialogOnFailure)
     {
         var failed = new List<string>();
@@ -70,25 +70,25 @@ public partial class MainWindow : Window, IDialogService
             failed.Add(ViewModel.PauseHotkeyText);
 
         if (failed.Count == 0) return;
-        string message = $"Diese Tastenkürzel sind bereits von einer anderen Anwendung belegt: {string.Join(", ", failed)}. " +
-                         "Bitte in den Einstellungen eine andere Kombination wählen.";
+        string message = $"These shortcuts are already used by another application: {string.Join(", ", failed)}. " +
+                         "Choose a different combination in the settings.";
         ViewModel.StatusText = message;
         if (showDialogOnFailure) ShowError(message);
     }
 
-    /// <summary>Von einer zweiten Programminstanz aufgerufen (z. B. Doppelklick auf eine .stepguide-Datei).</summary>
+    /// <summary>Called from a second instance (e.g. double-click on a .stepguide file).</summary>
     public void BringToFront()
     {
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         Show();
         Activate();
-        Topmost = true;  // zuverlässig nach vorn, auch wenn ein anderes Programm den Fokus hat
+        Topmost = true;  // reliably to the front, even if another program has the focus
         Topmost = false;
         Focus();
     }
 
 
-    /// <summary>Letzte Fensterposition wiederherstellen – nur, wenn sie noch auf einem vorhandenen Bildschirm liegt.</summary>
+    /// <summary>Restore the last window position – only if it still lies on an existing screen.</summary>
     public void ApplySavedBounds(WindowBounds? bounds)
     {
         if (bounds is null || bounds.Width < MinWidth || bounds.Height < MinHeight) return;
@@ -103,7 +103,7 @@ public partial class MainWindow : Window, IDialogService
         if (bounds.Maximized) WindowState = WindowState.Maximized;
     }
 
-    // ================================================================ Aufnahme
+    // ================================================================ Recording
 
     private void OnRecordingStarted(object? sender, EventArgs e)
     {
@@ -128,7 +128,7 @@ public partial class MainWindow : Window, IDialogService
 
     protected override async void OnClosing(CancelEventArgs e)
     {
-        // Läuft noch eine Aufnahme: erst sauber beenden und speichern, dann schließen.
+        // A recording is still running: stop and save it cleanly first, then close.
         if (ViewModel.IsActive && !_closeAfterStop)
         {
             e.Cancel = true;
@@ -137,7 +137,7 @@ public partial class MainWindow : Window, IDialogService
             return;
         }
 
-        // Ungespeicherte Änderungen? (Nach Aufnahme-Stopp ist das Projekt frisch gespeichert.)
+        // Unsaved changes? (After stopping a recording, the project is freshly saved.)
         if (!_closeConfirmed)
         {
             if (!ViewModel.CloseProject())
@@ -149,7 +149,7 @@ public partial class MainWindow : Window, IDialogService
             _closeConfirmed = true;
         }
 
-        // Fensterposition merken (RestoreBounds = Größe im nicht maximierten Zustand)
+        // Remember the window position (RestoreBounds = size when not maximized)
         var r = WindowState == WindowState.Normal ? new Rect(Left, Top, Width, Height) : RestoreBounds;
         if (!r.IsEmpty)
             ViewModel.MainWindowBounds = new WindowBounds(r.Left, r.Top, r.Width, r.Height, WindowState == WindowState.Maximized);
@@ -167,7 +167,7 @@ public partial class MainWindow : Window, IDialogService
 
     private void OnSettingsClick(object sender, RoutedEventArgs e)
     {
-        // Während der Eingabe neuer Kürzel dürfen die alten nicht greifen (sonst startet die Aufnahme).
+        // While new shortcuts are being entered, the old ones must not fire (otherwise recording starts).
         _hotkeys.UnregisterAll();
         try
         {
@@ -179,14 +179,14 @@ public partial class MainWindow : Window, IDialogService
         }
     }
 
-    // ================================================================ Tastatur
+    // ================================================================ Keyboard
 
     protected override void OnPreviewKeyDown(KeyEventArgs e)
     {
         base.OnPreviewKeyDown(e);
         if (e.Handled || Keyboard.FocusedElement is TextBox) return;
 
-        // Werkzeug-Kürzel nur, wenn nicht gerade in einem Textfeld getippt wird.
+        // Tool shortcuts only when not typing in a text box.
         if (Keyboard.Modifiers != ModifierKeys.None || !ViewModel.IsEditable) return;
         EditorTool? tool = e.Key switch
         {
@@ -206,7 +206,7 @@ public partial class MainWindow : Window, IDialogService
         }
     }
 
-    // ================================================================ Schrittliste
+    // ================================================================ Step list
 
     private void OnStepSelectionChanged(object sender, SelectionChangedEventArgs e) =>
         ViewModel.SetSelectedSteps(StepList.SelectedItems.Cast<StepViewModel>());
@@ -240,7 +240,7 @@ public partial class MainWindow : Window, IDialogService
     private void OnStepListMouseMove(object sender, MouseEventArgs e)
     {
         if (e.LeftButton != MouseButtonState.Pressed || _dragCandidate is null || !ViewModel.IsEditable) return;
-        if (Keyboard.Modifiers != ModifierKeys.None) return; // Strg/Umschalt-Klick = Mehrfachauswahl
+        if (Keyboard.Modifiers != ModifierKeys.None) return; // Ctrl/Shift+click = multi-selection
 
         var position = e.GetPosition(StepList);
         if (Math.Abs(position.X - _dragStartPoint.X) < SystemParameters.MinimumHorizontalDragDistance &&
@@ -268,14 +268,14 @@ public partial class MainWindow : Window, IDialogService
         if (targetItem?.DataContext is StepViewModel target)
         {
             newIndex = ViewModel.Steps.IndexOf(target);
-            // Obere Hälfte = davor, untere Hälfte = dahinter einfügen
+            // Upper half = insert before, lower half = insert after
             bool after = e.GetPosition(targetItem).Y > targetItem.ActualHeight / 2;
             if (after) newIndex++;
-            if (oldIndex < newIndex) newIndex--; // Entfernen verschiebt die nachfolgenden Indizes
+            if (oldIndex < newIndex) newIndex--; // removing shifts the following indexes
         }
         else
         {
-            newIndex = ViewModel.Steps.Count - 1; // unter den letzten Eintrag gezogen
+            newIndex = ViewModel.Steps.Count - 1; // dragged below the last entry
         }
 
         ViewModel.MoveStep(step, newIndex);
@@ -298,9 +298,9 @@ public partial class MainWindow : Window, IDialogService
     {
         var dialog = new Microsoft.Win32.OpenFileDialog
         {
-            Title = "Anleitung öffnen",
-            Filter = "StepTrail-Anleitungen (*.stepguide; project.json)|*.stepguide;project.json|" +
-                     "StepTrail-Datei (*.stepguide)|*.stepguide|Aufnahmeordner (project.json)|project.json",
+            Title = "Open guide",
+            Filter = "StepTrail guides (*.stepguide; project.json)|*.stepguide;project.json|" +
+                     "StepTrail file (*.stepguide)|*.stepguide|Recording folder (project.json)|project.json",
             InitialDirectory = Directory.Exists(initialFolder) ? initialFolder : null,
         };
         return dialog.ShowDialog(this) == true ? dialog.FileName : null;
@@ -336,7 +336,7 @@ public partial class MainWindow : Window, IDialogService
 
     private void OnExportClick(object sender, RoutedEventArgs e)
     {
-        // Menü unter der Schaltfläche öffnen (ContextMenu erbt den DataContext nicht automatisch).
+        // Open the menu below the button (ContextMenu doesn't inherit the DataContext automatically).
         var menu = ExportButton.ContextMenu!;
         menu.DataContext = DataContext;
         menu.PlacementTarget = ExportButton;
@@ -346,11 +346,11 @@ public partial class MainWindow : Window, IDialogService
 
     private void OnRecentClick(object sender, RoutedEventArgs e)
     {
-        // Menü bei jedem Öffnen neu aufbauen: Liste ändert sich mit jedem Öffnen/Speichern.
+        // Rebuild the menu each time: the list changes with every open/save.
         var menu = new ContextMenu { PlacementTarget = RecentButton, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
         if (ViewModel.RecentFiles.Count == 0)
         {
-            menu.Items.Add(new MenuItem { Header = "Noch keine Anleitungen geöffnet", IsEnabled = false });
+            menu.Items.Add(new MenuItem { Header = "No guides opened yet", IsEnabled = false });
         }
         else
         {
@@ -363,7 +363,7 @@ public partial class MainWindow : Window, IDialogService
                     CommandParameter = entry.Path,
                 });
             menu.Items.Add(new Separator());
-            menu.Items.Add(new MenuItem { Header = "Liste leeren", Command = ViewModel.ClearRecentFilesCommand });
+            menu.Items.Add(new MenuItem { Header = "Clear list", Command = ViewModel.ClearRecentFilesCommand });
         }
         menu.IsOpen = true;
     }
@@ -371,7 +371,7 @@ public partial class MainWindow : Window, IDialogService
     public SaveChoice AskSaveChanges(string title)
     {
         var result = MessageBox.Show(this,
-            $"Die Anleitung „{title}“ enthält ungespeicherte Änderungen.\n\nJetzt speichern?",
+            $"The guide \"{title}\" has unsaved changes.\n\nSave now?",
             "StepTrail", MessageBoxButton.YesNoCancel, MessageBoxImage.Question, MessageBoxResult.Yes);
         return result switch
         {

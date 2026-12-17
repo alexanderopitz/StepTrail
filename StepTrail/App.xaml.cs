@@ -7,8 +7,8 @@ using StepTrail.Views;
 namespace StepTrail;
 
 /// <summary>
-/// Einstiegspunkt. Die Abhängigkeiten werden hier von Hand verdrahtet
-/// (bewusst ohne DI-Container – für diese Projektgröße übersichtlicher).
+/// Entry point. Dependencies are wired up by hand here
+/// (deliberately without a DI container – clearer for a project of this size).
 /// </summary>
 public partial class App : Application
 {
@@ -22,16 +22,16 @@ public partial class App : Application
         base.OnStartup(e);
         DispatcherUnhandledException += OnDispatcherUnhandledException;
         AppDomain.CurrentDomain.UnhandledException += (_, args) =>
-            Log.Error("Unbehandelter Fehler (Programm wird beendet)", args.ExceptionObject as Exception);
+            Log.Error("Unhandled error (application is terminating)", args.ExceptionObject as Exception);
         TaskScheduler.UnobservedTaskException += (_, args) =>
         {
-            Log.Error("Unbeobachteter Fehler in einer Hintergrundaufgabe", args.Exception);
+            Log.Error("Unobserved error in a background task", args.Exception);
             args.SetObserved();
         };
 
         string? argument = e.Args.Length > 0 ? e.Args[0] : null;
 
-        // Läuft StepTrail schon? Dann Datei dorthin übergeben und beenden.
+        // Is StepTrail already running? Then hand the file over to it and exit.
         _instance = new SingleInstance();
         if (!_instance.IsFirstInstance)
         {
@@ -40,10 +40,11 @@ public partial class App : Application
             return;
         }
 
-        Log.Info($"StepTrail {typeof(App).Assembly.GetName().Version} gestartet");
+        Log.Info($"StepTrail {typeof(App).Assembly.GetName().Version} started");
 
         var settings = new SettingsService();
         settings.Load();
+        ThemeService.Apply(settings.Current.Theme);
 
         var storage = new ProjectStorage();
         _inputHook = new InputHookService();
@@ -65,17 +66,18 @@ public partial class App : Application
                 viewModel.OpenPath(message);
         }));
 
-        // Doppelklick auf eine .stepguide-Datei bzw. „StepTrail.exe datei.stepguide“
+        // Double-click on a .stepguide file or "StepTrail.exe file.stepguide"
         if (argument is not null && (File.Exists(argument) || Directory.Exists(argument)))
             viewModel.OpenPath(argument);
 
-        // Im Hintergrund nach Updates suchen – verzögert, damit der Start nicht gebremst wird.
+        // Check for updates in the background – delayed so it doesn't slow down startup.
         _ = Dispatcher.InvokeAsync(viewModel.CheckForUpdatesOnStartupAsync, DispatcherPriority.ApplicationIdle);
     }
 
     protected override void OnExit(ExitEventArgs e)
     {
-        // Hook unbedingt wieder entfernen.
+        // Always remove the hooks again.
+        ThemeService.Stop();
         _recording?.Dispose();
         _inputHook?.Dispose();
         _automation?.Dispose();
@@ -85,8 +87,8 @@ public partial class App : Application
 
     private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
-        Log.Error("Unbehandelter Fehler im UI-Thread", e.Exception);
-        MessageBox.Show($"Unerwarteter Fehler:\n\n{e.Exception.Message}\n\nDetails stehen im Protokoll (Einstellungen → Info).",
+        Log.Error("Unhandled error on the UI thread", e.Exception);
+        MessageBox.Show($"Unexpected error:\n\n{e.Exception.Message}\n\nDetails are in the log (Settings → About).",
             "StepTrail", MessageBoxButton.OK, MessageBoxImage.Error);
         e.Handled = true;
     }

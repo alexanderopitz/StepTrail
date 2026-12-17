@@ -4,13 +4,13 @@ using System.Text;
 namespace StepTrail.Services.Export;
 
 /// <summary>
-/// Eine einzige, eigenständige HTML-Datei: Bilder als Base64 eingebettet, keine externen Ressourcen,
-/// mit Druck-Stylesheet (A4, Schritte werden nicht über Seiten getrennt).
+/// A single, self-contained HTML file: images embedded as Base64, no external resources,
+/// with a print stylesheet (A4, steps are not split across pages).
 /// </summary>
 public static class HtmlExporter
 {
     private const string Css = """
-        :root { --accent: #d93025; --muted: #5f6368; --border: #dadce0; }
+        :root { --accent: #4f5bd5; --muted: #5e6a80; --border: #d6dce6; }
         * { box-sizing: border-box; }
         body { margin: 0; background: #f1f3f4; color: #202124;
                font: 15px/1.5 "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif; }
@@ -42,12 +42,12 @@ public static class HtmlExporter
 
     public static void Export(ExportGuide guide, string path)
     {
-        // Zeilenweise in die Datei schreiben – Base64-Bilder können viele MB groß sein.
+        // Write line by line – Base64 images can be many MB.
         using var writer = new StreamWriter(path, append: false, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
         string title = Encode(guide.Title);
 
         writer.WriteLine("<!DOCTYPE html>");
-        writer.WriteLine("<html lang=\"de\">");
+        writer.WriteLine("<html lang=\"en\">");
         writer.WriteLine("<head>");
         writer.WriteLine("<meta charset=\"utf-8\">");
         writer.WriteLine("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">");
@@ -62,7 +62,7 @@ public static class HtmlExporter
 
         foreach (var step in guide.Steps)
         {
-            writer.WriteLine($"<li class=\"step\" id=\"schritt-{step.Number}\">");
+            writer.WriteLine($"<li class=\"step\" id=\"step-{step.Number}\">");
             writer.WriteLine($"<div class=\"num\" aria-hidden=\"true\">{step.Number}</div>");
             writer.WriteLine("<div class=\"body\">");
             writer.WriteLine($"<p class=\"text\">{Encode(step.Text)}</p>");
@@ -70,7 +70,7 @@ public static class HtmlExporter
                 writer.WriteLine($"<p class=\"notes\">{EncodeMultiline(step.Notes)}</p>");
             if (step.Png is not null)
             {
-                writer.Write($"<img alt=\"Bildschirmfoto zu Schritt {step.Number}\" width=\"{step.ImageWidth}\" height=\"{step.ImageHeight}\" src=\"data:image/png;base64,");
+                writer.Write($"<img alt=\"Screenshot for step {step.Number}\" width=\"{step.ImageWidth}\" height=\"{step.ImageHeight}\" src=\"data:image/png;base64,");
                 writer.Write(Convert.ToBase64String(step.Png));
                 writer.WriteLine("\">");
             }
@@ -79,7 +79,7 @@ public static class HtmlExporter
         }
 
         writer.WriteLine("</ol>");
-        writer.WriteLine("<footer>Erstellt mit StepTrail</footer>");
+        writer.WriteLine("<footer>Created with StepTrail</footer>");
         writer.WriteLine("</main>");
         writer.WriteLine("</body>");
         writer.WriteLine("</html>");

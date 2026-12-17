@@ -1,15 +1,15 @@
 namespace StepTrail.Models;
 
 /// <summary>
-/// Ein Klick, so wie ihn der Low-Level-Hook liefert. Bewusst ein kleiner Werttyp,
-/// damit der Hook-Callback nur kopieren und sofort zurückkehren muss.
+/// A click as delivered by the low-level hook. Deliberately a small value type
+/// so the hook callback only has to copy it and return immediately.
 /// </summary>
-/// <param name="Button">Linke oder rechte Maustaste.</param>
-/// <param name="X">Bildschirm-X in physischen Pixeln (virtueller Desktop).</param>
-/// <param name="Y">Bildschirm-Y in physischen Pixeln (virtueller Desktop).</param>
-/// <param name="Tick">Zeitstempel des Systems in ms (MSLLHOOKSTRUCT.time), für die Doppelklick-Erkennung.</param>
-/// <param name="RootWindow">Top-Level-Fenster unter dem Mauszeiger.</param>
-/// <param name="Timestamp">Lokale Uhrzeit des Klicks.</param>
+/// <param name="Button">Left or right mouse button.</param>
+/// <param name="X">Screen X in physical pixels (virtual desktop).</param>
+/// <param name="Y">Screen Y in physical pixels (virtual desktop).</param>
+/// <param name="Tick">System timestamp in ms (MSLLHOOKSTRUCT.time), for double-click detection.</param>
+/// <param name="RootWindow">Top-level window under the mouse pointer.</param>
+/// <param name="Timestamp">Local time of the click.</param>
 public readonly record struct RawClick(
     MouseButtonKind Button,
     int X,

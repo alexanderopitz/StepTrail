@@ -6,21 +6,21 @@ using StepTrail.Models;
 namespace StepTrail.Services;
 
 /// <summary>
-/// Das Austauschformat <c>.stepguide</c>: ein ZIP mit <c>project.json</c> und <c>images/*.png</c>
-/// (Originalscreenshots + Vorschaubilder). Bearbeitet wird immer eine entpackte Arbeitskopie.
+/// The <c>.stepguide</c> exchange format: a ZIP with <c>project.json</c> and <c>images/*.png</c>
+/// (original screenshots + previews). Editing always happens on an extracted working copy.
 ///
-/// Beim Öffnen wird jede Datei streng geprüft, denn .stepguide-Dateien können aus fremder Hand stammen:
-/// nur bekannte Dateinamen, keine Pfade außerhalb des Zielordners, Größenlimits gegen „ZIP-Bomben“.
+/// On opening, every file is checked strictly, because .stepguide files may come from others:
+/// only known file names, no paths outside the target folder, size limits against "ZIP bombs".
 /// </summary>
 public static partial class StepGuidePackage
 {
     public const string Extension = ".stepguide";
 
-    private const long MaxEntrySize = 200L * 1024 * 1024;        // 200 MB je Datei
-    private const long MaxTotalSize = 4L * 1024 * 1024 * 1024;   // 4 GB gesamt
+    private const long MaxEntrySize = 200L * 1024 * 1024;        // 200 MB per file
+    private const long MaxTotalSize = 4L * 1024 * 1024 * 1024;   // 4 GB in total
     private const int MaxEntries = 20_000;
 
-    /// <summary>Packt Projekt + alle referenzierten Bilder in eine .stepguide-Datei (atomar ersetzt).</summary>
+    /// <summary>Packs the project + all referenced images into a .stepguide file (replaced atomically).</summary>
     public static void Pack(GuideProject project, string folder, string targetPath)
     {
         string temp = targetPath + ".tmp";
@@ -41,7 +41,7 @@ public static partial class StepGuidePackage
                         if (string.IsNullOrEmpty(relative) || !written.Add(relative)) continue;
                         string source = PreviewRenderer.FullPath(folder, relative);
                         if (!File.Exists(source)) continue;
-                        // PNG ist bereits komprimiert – nochmal komprimieren kostet nur Zeit.
+                        // PNG is already compressed – compressing again only costs time.
                         zip.CreateEntryFromFile(source, relative, CompressionLevel.NoCompression);
                     }
                 }
@@ -54,7 +54,7 @@ public static partial class StepGuidePackage
         }
     }
 
-    /// <summary>Entpackt eine .stepguide-Datei in einen neuen Ordner und gibt diesen zurück.</summary>
+    /// <summary>Extracts a .stepguide file into a new folder and returns it.</summary>
     public static string Extract(string packagePath, string targetFolder)
     {
         Directory.CreateDirectory(Path.Combine(targetFolder, ProjectStorage.ImagesFolderName));
@@ -62,27 +62,27 @@ public static partial class StepGuidePackage
 
         using var zip = ZipFile.OpenRead(packagePath);
         if (zip.Entries.Count > MaxEntries)
-            throw new InvalidDataException("Die Datei enthält ungewöhnlich viele Einträge.");
+            throw new InvalidDataException("The file contains an unusually large number of entries.");
 
         bool hasProject = false;
         long total = 0;
         foreach (var entry in zip.Entries)
         {
             string name = entry.FullName.Replace('\\', '/');
-            if (name.EndsWith('/')) continue; // Ordnereintrag
+            if (name.EndsWith('/')) continue; // folder entry
 
             bool isProject = name == ProjectStorage.ProjectFileName;
             if (!isProject && !AllowedImagePath().IsMatch(name))
-                continue; // Unbekanntes wird nicht entpackt
+                continue; // unknown entries are not extracted
 
             if (entry.Length > MaxEntrySize || (total += entry.Length) > MaxTotalSize)
-                throw new InvalidDataException("Die Datei ist zu groß oder beschädigt.");
+                throw new InvalidDataException("The file is too large or damaged.");
 
             string destination = Path.GetFullPath(Path.Combine(targetFolder, name));
             if (!destination.StartsWith(root, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("Die Datei enthält ungültige Pfade.");
+                throw new InvalidDataException("The file contains invalid paths.");
 
-            // Tatsächliche Größe beim Entpacken begrenzen (die Angabe im ZIP-Verzeichnis kann lügen).
+            // Limit the actual size while extracting (the size in the ZIP directory can lie).
             using (var input = entry.Open())
             using (var output = File.Create(destination))
                 CopyLimited(input, output, MaxEntrySize);
@@ -90,11 +90,11 @@ public static partial class StepGuidePackage
         }
 
         if (!hasProject)
-            throw new InvalidDataException("Keine gültige StepTrail-Datei: project.json fehlt.");
+            throw new InvalidDataException("Not a valid StepTrail file: project.json is missing.");
         return targetFolder;
     }
 
-    /// <summary>Erlaubte Bildpfade in Projekten – auch für project.json in Ordnern verwendet.</summary>
+    /// <summary>Allowed image paths in projects – also used for project.json in folders.</summary>
     public static bool IsAllowedImagePath(string relative) => AllowedImagePath().IsMatch(relative);
 
     private static void CopyLimited(Stream input, Stream output, long limit)
@@ -104,7 +104,7 @@ public static partial class StepGuidePackage
         int read;
         while ((read = input.Read(buffer, 0, buffer.Length)) > 0)
         {
-            if ((copied += read) > limit) throw new InvalidDataException("Die Datei ist zu groß oder beschädigt.");
+            if ((copied += read) > limit) throw new InvalidDataException("The file is too large or damaged.");
             output.Write(buffer, 0, read);
         }
     }

@@ -1,51 +1,51 @@
 ﻿namespace StepTrail.Models;
 
-/// <summary>Benutzereinstellungen, gespeichert unter %APPDATA%\StepTrail\settings.json.</summary>
+/// <summary>User settings, stored in %APPDATA%\StepTrail\settings.json.</summary>
 public sealed class AppSettings
 {
     public CaptureMode CaptureMode { get; set; } = CaptureMode.Monitor;
+
+    /// <summary>Light, dark or like Windows.</summary>
+    public AppTheme Theme { get; set; } = AppTheme.System;
 
     public MarkerShape MarkerShape { get; set; } = MarkerShape.Circle;
     public string MarkerColor { get; set; } = "#E53935";
     public int MarkerSize { get; set; } = 48;
     public double MarkerThickness { get; set; } = 4;
 
-    /// <summary>Wurzelordner für Aufnahmen. Leer = Dokumente\StepTrail.</summary>
+    /// <summary>Root folder for recordings. Empty = Documents\StepTrail.</summary>
     public string OutputFolder { get; set; } = string.Empty;
 
-    /// <summary>Tastatureingaben aufzeichnen. Passwortfelder werden nie mitgeschrieben.</summary>
+    /// <summary>Record keyboard input. Password fields are never recorded.</summary>
     public bool RecordKeyboard { get; set; } = true;
 
-    /// <summary>Wenn möglich das angeklickte Element (UI Automation) statt nur der Klickstelle markieren.</summary>
+    /// <summary>If possible, highlight the clicked element (UI Automation) instead of just the click point.</summary>
     public bool HighlightElement { get; set; } = true;
 
-    /// <summary>Neue Screenshots automatisch auf einen Ausschnitt um die Klickstelle zuschneiden.</summary>
+    /// <summary>Automatically crop new screenshots to an area around the click point.</summary>
     public bool AutoCrop { get; set; }
     public int AutoCropWidth { get; set; } = 1200;
     public int AutoCropHeight { get; set; } = 750;
 
-    /// <summary>Globales Tastenkürzel Aufnahme starten/beenden.</summary>
+    /// <summary>Global shortcut to start/stop recording.</summary>
     public HotkeyGesture HotkeyStartStop { get; set; } = HotkeyGesture.DefaultStartStop;
 
-    /// <summary>Globales Tastenkürzel Pause/Fortsetzen.</summary>
+    /// <summary>Global shortcut to pause/resume.</summary>
     public HotkeyGesture HotkeyPause { get; set; } = HotkeyGesture.DefaultPause;
 
-    /// <summary>Position/Größe des Hauptfensters beim letzten Schließen (DIP), null = zentriert.</summary>
+    /// <summary>Position/size of the main window when last closed (DIP), null = centered.</summary>
     public WindowBounds? MainWindowBounds { get; set; }
 
-    /// <summary>Zuletzt benutzter Ordner für Exporte und .stepguide-Dateien.</summary>
+    /// <summary>Last folder used for exports and .stepguide files.</summary>
     public string LastExportFolder { get; set; } = string.Empty;
 
-    /// <summary>Zuletzt geöffnete Anleitungen (.stepguide-Datei oder Aufnahmeordner), neueste zuerst.</summary>
+    /// <summary>Recently opened guides (.stepguide file or recording folder), newest first.</summary>
     public List<string> RecentFiles { get; set; } = [];
 
-    /// <summary>Beim Start im GitHub-Repository nach einer neuen Version suchen.</summary>
+    /// <summary>Check the GitHub repository for a new version at startup.</summary>
     public bool CheckForUpdates { get; set; } = true;
 
-    /// <summary>GitHub-Repository „Besitzer/Name“ für Updates. Leer = Standard aus der App.</summary>
-    public string UpdateRepository { get; set; } = string.Empty;
-
-    /// <summary>Mit „Diese Version überspringen“ ausgeblendete Version.</summary>
+    /// <summary>Version hidden with "Skip this version".</summary>
     public string SkippedUpdateVersion { get; set; } = string.Empty;
 
     public string GetEffectiveOutputFolder() =>
@@ -54,5 +54,5 @@ public sealed class AppSettings
             : OutputFolder;
 }
 
-/// <summary>Fensterposition in geräteunabhängigen Pixeln.</summary>
+/// <summary>Window position in device-independent pixels.</summary>
 public sealed record WindowBounds(double Left, double Top, double Width, double Height, bool Maximized);

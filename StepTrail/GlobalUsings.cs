@@ -1,3 +1,3 @@
-// WPF-Projekte nehmen System.IO nicht in die impliziten usings auf
-// (Namenskonflikt Path mit System.Windows.Shapes.Path). Wir nutzen Shapes nicht im C#-Code.
+// WPF projects don't include System.IO in the implicit usings
+// (name clash of Path with System.Windows.Shapes.Path). We don't use Shapes in C# code.
 global using System.IO;

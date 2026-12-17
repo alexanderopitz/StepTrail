@@ -3,13 +3,13 @@
 namespace StepTrail.Services.Export;
 
 /// <summary>
-/// PDF (A4 hoch) mit SkiaSharp: echter Text (durchsuchbar, kopierbar), Schrift als Teilmenge eingebettet.
-/// Zuerst wird das Layout berechnet (Seitenumbrüche), danach gezeichnet – so ist „Seite X von Y“ bekannt.
-/// Ein Schritt wird nie über zwei Seiten getrennt.
+/// PDF (A4 portrait) with SkiaSharp: real text (searchable, copyable), font embedded as a subset.
+/// The layout (page breaks) is computed first, then drawn – so "Page X of Y" is known.
+/// A step is never split across two pages.
 /// </summary>
 public static class PdfExporter
 {
-    private const float PageWidth = 595.28f;   // A4 in Punkt
+    private const float PageWidth = 595.28f;   // A4 in points
     private const float PageHeight = 841.89f;
     private const float MarginX = 50;
     private const float MarginTop = 54;
@@ -17,12 +17,12 @@ public static class PdfExporter
     private const float ContentWidth = PageWidth - 2 * MarginX;
     private const float BadgeSize = 22;
     private const float TextIndent = BadgeSize + 10;
-    private const float MaxImageHeight = 255; // zwei Schritte mit 16:9-Screenshot passen auf eine Seite
+    private const float MaxImageHeight = 255; // two steps with a 16:9 screenshot fit on one page
 
     private static readonly SKColor TextColor = new(0x20, 0x21, 0x24);
     private static readonly SKColor MutedColor = new(0x5F, 0x63, 0x68);
     private static readonly SKColor BorderColor = new(0xDA, 0xDC, 0xE0);
-    private static readonly SKColor AccentColor = new(0xD9, 0x30, 0x25);
+    private static readonly SKColor AccentColor = new(0x4F, 0x5B, 0xD5);
 
     private sealed class Fonts : IDisposable
     {
@@ -31,7 +31,7 @@ public static class PdfExporter
 
         public Fonts()
         {
-            // Segoe UI ist auf jedem Windows vorhanden; Fallback auf die Standardschrift.
+            // Segoe UI exists on every Windows; fall back to the default font.
             _regular = SKTypeface.FromFamilyName("Segoe UI", SKFontStyleWeight.Normal, SKFontStyleWidth.Normal, SKFontStyleSlant.Upright) ?? SKTypeface.Default;
             _semibold = SKTypeface.FromFamilyName("Segoe UI", SKFontStyleWeight.SemiBold, SKFontStyleWidth.Normal, SKFontStyleSlant.Upright) ?? _regular;
             _bold = SKTypeface.FromFamilyName("Segoe UI", SKFontStyleWeight.Bold, SKFontStyleWidth.Normal, SKFontStyleSlant.Upright) ?? _regular;
@@ -55,12 +55,12 @@ public static class PdfExporter
         var images = new List<SKImage>();
         try
         {
-            // ---------- 1. Layout: Zeichenbefehle je Seite sammeln ----------
+            // ---------- 1. Layout: collect drawing commands per page ----------
             var pages = new List<List<Action<SKCanvas>>> { new() };
             float y = MarginTop;
             float bottom = PageHeight - MarginBottom;
 
-            // Kopf
+            // Header
             foreach (string line in Wrap(guide.Title, fonts.Title, ContentWidth))
             {
                 y += LineHeight(fonts.Title);
@@ -84,7 +84,7 @@ public static class PdfExporter
                 if (image is not null)
                 {
                     float availableWidth = ContentWidth - TextIndent;
-                    // 1600 px auf ~463 pt ergeben ~250 dpi – druckt scharf
+                    // 1600 px on ~463 pt gives ~250 dpi – prints sharply
                     float scale = Math.Min(availableWidth / image.Width, MaxImageHeight / image.Height);
                     imageWidth = image.Width * scale;
                     imageHeight = image.Height * scale;
@@ -94,15 +94,15 @@ public static class PdfExporter
                 float notesHeight = noteLines.Count == 0 ? 0 : noteLines.Count * LineHeight(fonts.Body) + 8;
                 float blockHeight = textHeight + notesHeight + (image is null ? 0 : imageHeight + 10) + 22;
 
-                // Passt der Schritt nicht mehr auf die Seite: neue Seite (außer die Seite ist noch leer).
-                if (y + blockHeight - 22 > bottom && y > MarginTop + 1) // Abstand nach dem Schritt darf über den Rand
+                // If the step no longer fits on the page: new page (unless the page is still empty).
+                if (y + blockHeight - 22 > bottom && y > MarginTop + 1) // spacing after the step may go past the margin
                 {
                     pages.Add([]);
                     y = MarginTop;
                 }
                 var page = pages[^1];
 
-                // Nummer im roten Kreis
+                // Number in the accent circle
                 float badgeY = y;
                 int number = step.Number;
                 page.Add(c =>
@@ -114,7 +114,7 @@ public static class PdfExporter
                     c.DrawText(number.ToString(), MarginX + BadgeSize / 2, baseline, SKTextAlign.Center, fonts.Badge, white);
                 });
 
-                // Schritttext (erste Zeile auf Höhe der Nummer)
+                // Step text (first line level with the number)
                 float ty = y + BadgeSize / 2 - (fonts.Step.Metrics.Ascent + fonts.Step.Metrics.Descent) / 2;
                 foreach (string line in textLines)
                 {
@@ -123,7 +123,7 @@ public static class PdfExporter
                 }
                 y += textHeight;
 
-                // Notizen mit grauem Balken links
+                // Notes with a gray bar on the left
                 if (noteLines.Count > 0)
                 {
                     float barTop = y + 2;
@@ -138,7 +138,7 @@ public static class PdfExporter
                     y += notesHeight;
                 }
 
-                // Bild mit feinem Rahmen
+                // Image with a thin border
                 if (image is not null)
                 {
                     y += 4;
@@ -155,7 +155,7 @@ public static class PdfExporter
                 y += 22;
             }
 
-            // ---------- 2. Zeichnen ----------
+            // ---------- 2. Draw ----------
             var metadata = new SKDocumentPdfMetadata
             {
                 Title = guide.Title,
@@ -164,7 +164,7 @@ public static class PdfExporter
                 Creation = DateTime.Now,
                 Modified = DateTime.Now,
                 RasterDpi = 300,
-                EncodingQuality = 101, // > 100 = verlustfrei (Screenshots mit Text)
+                EncodingQuality = 101, // > 100 = lossless (screenshots with text)
             };
 
             using var stream = File.Create(path);
@@ -190,10 +190,10 @@ public static class PdfExporter
         using var paint = new SKPaint { Color = MutedColor, IsAntialias = true };
         string left = Ellipsize(title, fonts.Small, ContentWidth * 0.7f);
         canvas.DrawText(left, MarginX, y, SKTextAlign.Left, fonts.Small, paint);
-        canvas.DrawText($"Seite {page} von {pageCount}", PageWidth - MarginX, y, SKTextAlign.Right, fonts.Small, paint);
+        canvas.DrawText($"Page {page} of {pageCount}", PageWidth - MarginX, y, SKTextAlign.Right, fonts.Small, paint);
     }
 
-    // ------------------------------------------------------------ Helfer
+    // ------------------------------------------------------------ Helpers
 
     private static float LineHeight(SKFont font) => font.Spacing;
 
@@ -207,7 +207,7 @@ public static class PdfExporter
     private static SKPaint Stroke(SKColor color, float width) =>
         new() { Color = color, Style = SKPaintStyle.Stroke, StrokeWidth = width, IsAntialias = true };
 
-    /// <summary>Zeilenumbruch an Leerzeichen; überlange Wörter werden zeichenweise getrennt.</summary>
+    /// <summary>Line breaks at spaces; overly long words are split by character.</summary>
     private static List<string> Wrap(string text, SKFont font, float maxWidth)
     {
         var lines = new List<string>();

@@ -7,11 +7,11 @@ using StepTrail.Services;
 
 namespace StepTrail.ViewModels;
 
-/// <summary>Ein Schritt in der Liste: Nummer, bearbeitbarer Text, Notizen, Miniatur.</summary>
+/// <summary>A step in the list: number, editable text, notes, thumbnail.</summary>
 public partial class StepViewModel : ObservableObject
 {
     private readonly string _projectFolder;
-    private readonly IEditorHost? _host; // null während der Aufnahme (dann nur Anzeige)
+    private readonly IEditorHost? _host; // null during recording (display only then)
     private bool _refreshing;
     private string _text = string.Empty;
     private string _notes = string.Empty;
@@ -69,14 +69,14 @@ public partial class StepViewModel : ObservableObject
         }
     }
 
-    /// <summary>Nach Rückgängig/Wiederholen gibt es neue Datenobjekte mit derselben Id.</summary>
+    /// <summary>After undo/redo there are new data objects with the same id.</summary>
     public void Rebind(StepData data)
     {
         Data = data;
         Refresh();
     }
 
-    /// <summary>Übernimmt die Modelldaten in die Anzeige (ohne neue Änderung auszulösen).</summary>
+    /// <summary>Copies the model data into the display (without triggering a new change).</summary>
     public void Refresh()
     {
         _refreshing = true;
@@ -89,10 +89,10 @@ public partial class StepViewModel : ObservableObject
             IsCropped = Data.Crop is not null;
             KindLabel = Data.Kind switch
             {
-                StepKind.LeftClick => "Klick",
-                StepKind.RightClick => "Rechtsklick",
-                StepKind.DoubleClick => "Doppelklick",
-                StepKind.KeyboardInput => "Eingabe",
+                StepKind.LeftClick => "Click",
+                StepKind.RightClick => "Right-click",
+                StepKind.DoubleClick => "Double-click",
+                StepKind.KeyboardInput => "Input",
                 _ => string.Empty,
             };
             string? element = Data.Element is { } e && Data.Kind != StepKind.KeyboardInput
@@ -106,7 +106,7 @@ public partial class StepViewModel : ObservableObject
         }
     }
 
-    /// <summary>Gespeichertes Vorschaubild laden (Aufnahme, Projekt öffnen).</summary>
+    /// <summary>Load the saved preview image (recording, opening a project).</summary>
     public void ReloadThumbnailFromDisk()
     {
         if (!string.IsNullOrEmpty(Data.PreviewFile)) _ = LoadThumbnailAsync();
@@ -123,7 +123,7 @@ public partial class StepViewModel : ObservableObject
 
     private static BitmapImage? TryLoad(string file)
     {
-        // Datei kann gerade ersetzt werden (Doppelklick-Aufwertung) – kurz wiederholen.
+        // The file may be being replaced right now (double-click upgrade) – retry briefly.
         for (int attempt = 0; attempt < 5; attempt++)
         {
             try
@@ -131,11 +131,11 @@ public partial class StepViewModel : ObservableObject
                 using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
                 var image = new BitmapImage();
                 image.BeginInit();
-                image.CacheOption = BitmapCacheOption.OnLoad; // Datei danach nicht gesperrt
-                image.DecodePixelWidth = 640;                  // Speicher sparen
+                image.CacheOption = BitmapCacheOption.OnLoad; // file not locked afterwards
+                image.DecodePixelWidth = 640;                  // save memory
                 image.StreamSource = stream;
                 image.EndInit();
-                image.Freeze();                                // threadübergreifend nutzbar
+                image.Freeze();                                // usable across threads
                 return image;
             }
             catch (IOException)

@@ -12,10 +12,10 @@ using PixelFormat = System.Drawing.Imaging.PixelFormat;
 namespace StepTrail.Services;
 
 /// <summary>
-/// Hält Vorschaubilder aktuell:
-/// – Miniaturen für die Schrittliste werden nach jeder Bildänderung im Hintergrund neu gerechnet (nur im Speicher).
-/// – Die Vorschau-PNGs auf der Platte werden erst beim Speichern geschrieben, damit sie immer zu project.json passen.
-/// Alle öffentlichen Methoden außer dem Ereignis laufen auf dem UI-Thread.
+/// Keeps previews up to date:
+/// – Thumbnails for the step list are recomputed in the background after every image change (in memory only).
+/// – The preview PNGs on disk are only written on save so they always match project.json.
+/// All public methods except the event run on the UI thread.
 /// </summary>
 public sealed class PreviewRenderer : IDisposable
 {
@@ -30,7 +30,7 @@ public sealed class PreviewRenderer : IDisposable
         Channel.CreateUnbounded<(StepData, string, string)>(new UnboundedChannelOptions { SingleReader = true, SingleWriter = true });
     private readonly Task _worker;
 
-    // Nur vom Worker-Thread benutzt: zuletzt geladene Originale (Ziehen an einer Form rendert dasselbe Bild oft).
+    // Used only by the worker thread: recently loaded originals (dragging a shape renders the same image often).
     private readonly Dictionary<string, Bitmap> _sourceCache = new();
     private readonly Queue<string> _sourceOrder = new();
 
@@ -39,10 +39,10 @@ public sealed class PreviewRenderer : IDisposable
         _worker = Task.Run(WorkerAsync);
     }
 
-    /// <summary>Miniatur fertig (Worker-Thread; Bild ist eingefroren).</summary>
+    /// <summary>Thumbnail ready (worker thread; the image is frozen).</summary>
     public event Action<Guid, BitmapSource>? ThumbnailReady;
 
-    /// <summary>Neues Projekt: der Zustand auf der Platte gilt als aktuell.</summary>
+    /// <summary>New project: the state on disk counts as current.</summary>
     public void Reset(GuideProject? project)
     {
         _thumbnailKeys.Clear();
@@ -57,7 +57,7 @@ public sealed class PreviewRenderer : IDisposable
         }
     }
 
-    /// <summary>Rechnet Miniaturen für alle Schritte neu, deren Bilddaten sich geändert haben.</summary>
+    /// <summary>Recomputes thumbnails for all steps whose image data changed.</summary>
     public void RequestThumbnails(GuideProject project, string folder)
     {
         foreach (var step in project.Steps)
@@ -72,7 +72,7 @@ public sealed class PreviewRenderer : IDisposable
         }
     }
 
-    /// <summary>Schreibt die Vorschau-PNGs aller geänderten Schritte (synchron, beim Speichern).</summary>
+    /// <summary>Writes the preview PNGs of all changed steps (synchronously, on save).</summary>
     public void WritePreviews(GuideProject project, string folder)
     {
         foreach (var step in project.Steps)
@@ -93,7 +93,7 @@ public sealed class PreviewRenderer : IDisposable
         }
     }
 
-    /// <summary>Alles, was das fertige Bild beeinflusst – ändert sich davon nichts, muss nicht neu gerechnet werden.</summary>
+    /// <summary>Everything that affects the finished image – if none of it changes, nothing needs recomputing.</summary>
     public static string RenderKey(StepData s) =>
         JsonSerializer.Serialize(new { s.ImageFile, s.Kind, s.ClickPoint, s.Marker, s.Crop, s.Annotations }, CompactJson);
 
@@ -103,7 +103,7 @@ public sealed class PreviewRenderer : IDisposable
     {
         await foreach (var (step, folder, key) in _queue.Reader.ReadAllAsync())
         {
-            // Inzwischen neuere Anfrage für denselben Schritt? Dann diese überspringen.
+            // A newer request for the same step in the meantime? Then skip this one.
             if (!_latestRequest.TryGetValue(step.Id, out var latest) || latest != key) continue;
 
             try
@@ -115,7 +115,7 @@ public sealed class PreviewRenderer : IDisposable
             }
             catch (Exception ex)
             {
-                Log.Error($"Miniatur für Schritt {step.Id} fehlgeschlagen", ex);
+                Log.Error($"Thumbnail for step {step.Id} failed", ex);
             }
         }
     }
@@ -164,7 +164,7 @@ public sealed class PreviewRenderer : IDisposable
 
     internal static Bitmap LoadBitmap(string path)
     {
-        // GDI+ sperrt Dateien, solange die Bitmap lebt – daher über eine Kopie im Speicher.
+        // GDI+ locks files while the bitmap lives – hence via a copy in memory.
         using var stream = new MemoryStream(File.ReadAllBytes(path));
         using var temp = new Bitmap(stream);
         return new Bitmap(temp);

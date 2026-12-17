@@ -1,6 +1,6 @@
 namespace StepTrail.Models;
 
-/// <summary>Zusatztasten eines globalen Tastenkürzels. Werte entsprechen MOD_* von RegisterHotKey.</summary>
+/// <summary>Modifier keys of a global shortcut. Values match MOD_* of RegisterHotKey.</summary>
 [Flags]
 public enum HotkeyModifiers
 {
@@ -11,7 +11,7 @@ public enum HotkeyModifiers
     Win = 8,
 }
 
-/// <summary>Ein globales Tastenkürzel, z. B. Strg+Umschalt+F9.</summary>
+/// <summary>A global shortcut, e.g. Ctrl+Shift+F9.</summary>
 public sealed record HotkeyGesture(HotkeyModifiers Modifiers, uint VirtualKey)
 {
     public const uint VK_F1 = 0x70, VK_F9 = 0x78, VK_F10 = 0x79, VK_F24 = 0x87;
@@ -22,15 +22,15 @@ public sealed record HotkeyGesture(HotkeyModifiers Modifiers, uint VirtualKey)
     public bool IsFunctionKey => VirtualKey is >= VK_F1 and <= VK_F24;
 
     /// <summary>
-    /// Sinnvoll als globales Kürzel: Strg, Alt oder Win muss dabei sein – sonst würden normale Eingaben
-    /// (z. B. Umschalt+A = „A“) in allen Programmen abgefangen. Ausnahme: Funktionstasten.
+    /// Usable as a global shortcut: Ctrl, Alt or Win must be included – otherwise normal input
+    /// (e.g. Shift+A = "A") would be intercepted in every program. Exception: function keys.
     /// </summary>
     public bool IsValid =>
         VirtualKey != 0
         && !Services.KeyNames.IsModifierKey(VirtualKey)
         && ((Modifiers & (HotkeyModifiers.Ctrl | HotkeyModifiers.Alt | HotkeyModifiers.Win)) != 0 || IsFunctionKey);
 
-    /// <summary>Deutsche Anzeige, identisch zum Format der aufgezeichneten Tastenkürzel („Strg+Umschalt+F9“).</summary>
+    /// <summary>Display text in the same format as recorded shortcuts ("Ctrl+Shift+F9").</summary>
     public string DisplayText => Services.KeyNames.DescribeHotkey(Modifiers, VirtualKey);
 
     public override string ToString() => DisplayText;

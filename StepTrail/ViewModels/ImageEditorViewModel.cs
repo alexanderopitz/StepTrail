@@ -19,9 +19,9 @@ public enum EditorTool
 }
 
 /// <summary>
-/// Zustand des Bildeditors für den ausgewählten Schritt: Werkzeug, Auswahl und deren Eigenschaften.
-/// Die Zeichenfläche (<c>ImageEditorSurface</c>) liest <see cref="Step"/>/<see cref="Image"/> und ändert
-/// das Modell über <see cref="BeginEdit"/>/<see cref="EndEdit"/>, damit alles rückgängig machbar ist.
+/// State of the image editor for the selected step: tool, selection and its properties.
+/// The drawing surface (<c>ImageEditorSurface</c>) reads <see cref="Step"/>/<see cref="Image"/> and changes
+/// the model via <see cref="BeginEdit"/>/<see cref="EndEdit"/> so everything can be undone.
 /// </summary>
 public partial class ImageEditorViewModel : ObservableObject
 {
@@ -37,7 +37,7 @@ public partial class ImageEditorViewModel : ObservableObject
     private Guid? _selectedId;
     private bool _markerSelected;
 
-    // Vorgaben für neue Anmerkungen
+    // Defaults for new annotations
     private string _defaultColor = "#E53935";
     private double _defaultThickness = 4;
     private double _defaultFontSize = 28;
@@ -49,7 +49,7 @@ public partial class ImageEditorViewModel : ObservableObject
     private bool _hasImage;
 
     [ObservableProperty]
-    private string _placeholderText = "Wähle links einen Schritt aus.";
+    private string _placeholderText = "Select a step on the left.";
 
     [ObservableProperty]
     private string _color = "#E53935";
@@ -73,7 +73,7 @@ public partial class ImageEditorViewModel : ObservableObject
 
     public StepData? Step { get; private set; }
 
-    /// <summary>Originalscreenshot als BGRA32 (für Anzeige und Verpixelung).</summary>
+    /// <summary>Original screenshot as BGRA32 (for display and pixelation).</summary>
     public BitmapSource? Image { get; private set; }
 
     public Annotation? SelectedAnnotation =>
@@ -89,32 +89,32 @@ public partial class ImageEditorViewModel : ObservableObject
     public bool ShowFontSize => IsTextSelected || (!HasSelection && Tool == EditorTool.Text);
 
     public string SelectionLabel => IsMarkerSelected
-        ? "Klickmarkierung"
+        ? "Click marker"
         : SelectedAnnotation?.Kind switch
         {
-            AnnotationKind.Arrow => "Pfeil",
-            AnnotationKind.Rectangle => "Rechteck",
+            AnnotationKind.Arrow => "Arrow",
+            AnnotationKind.Rectangle => "Rectangle",
             AnnotationKind.Text => "Text",
-            AnnotationKind.Pixelate => "Verpixelung",
-            AnnotationKind.Blackout => "Schwärzung",
-            _ => "Nichts ausgewählt – Vorgaben für neue Elemente",
+            AnnotationKind.Pixelate => "Pixelation",
+            AnnotationKind.Blackout => "Black-out",
+            _ => "Nothing selected – defaults for new elements",
         };
 
     public IReadOnlyList<Option<MarkerShape>> MarkerShapeOptions { get; } =
     [
-        new(MarkerShape.Circle, "Kreis"),
-        new(MarkerShape.Rectangle, "Rechteck"),
+        new(MarkerShape.Circle, "Circle"),
+        new(MarkerShape.Rectangle, "Rectangle"),
     ];
 
-    /// <summary>Zeichenfläche neu zeichnen.</summary>
+    /// <summary>Redraw the drawing surface.</summary>
     public event EventHandler? Invalidated;
 
-    /// <summary>Neuer Text wurde angelegt – Eingabefeld fokussieren.</summary>
+    /// <summary>A new text was created – focus the input field.</summary>
     public event EventHandler? TextEditRequested;
 
-    // ------------------------------------------------------------ Laden / Aktualisieren
+    // ------------------------------------------------------------ Load / refresh
 
-    /// <summary>Anderer Schritt ausgewählt.</summary>
+    /// <summary>Another step was selected.</summary>
     public void Show(StepData? step)
     {
         if (Step?.Id != step?.Id) ClearSelectionCore();
@@ -123,7 +123,7 @@ public partial class ImageEditorViewModel : ObservableObject
         SyncFromSelection();
     }
 
-    /// <summary>Modell wurde geändert (auch durch Rückgängig): Objekte neu auflösen.</summary>
+    /// <summary>The model changed (also through undo): resolve the objects again.</summary>
     public void Refresh()
     {
         if (Step is not null) Step = _host.FindStep(Step.Id);
@@ -151,7 +151,7 @@ public partial class ImageEditorViewModel : ObservableObject
         _imagePath = path;
         Image = null;
         HasImage = false;
-        PlaceholderText = Step is null ? "Wähle links einen Schritt aus." : path is null ? "Zu diesem Schritt gibt es kein Bild." : "Bild wird geladen …";
+        PlaceholderText = Step is null ? "Select a step on the left." : path is null ? "This step has no image." : "Loading image …";
         Invalidate();
         if (path is null) return;
 
@@ -167,10 +167,10 @@ public partial class ImageEditorViewModel : ObservableObject
             }
         }
 
-        if (version != _loadVersion) return; // inzwischen anderer Schritt gewählt
+        if (version != _loadVersion) return; // another step was selected meanwhile
         Image = image;
         HasImage = image is not null;
-        PlaceholderText = image is null ? "Das Bild konnte nicht geladen werden." : string.Empty;
+        PlaceholderText = image is null ? "The image could not be loaded." : string.Empty;
         Invalidate();
     }
 
@@ -185,18 +185,18 @@ public partial class ImageEditorViewModel : ObservableObject
             decoded.StreamSource = stream;
             decoded.EndInit();
             var bgra = new FormatConvertedBitmap(decoded, PixelFormats.Bgra32, null, 0);
-            var result = new WriteableBitmap(bgra); // fertig dekodiert, keine verzögerte Konvertierung beim Zeichnen
+            var result = new WriteableBitmap(bgra); // fully decoded, no deferred conversion while drawing
             result.Freeze();
             return result;
         }
         catch (Exception ex)
         {
-            Log.Error($"Bild konnte nicht geladen werden: {path}", ex);
+            Log.Error($"Image could not be loaded: {path}", ex);
             return null;
         }
     }
 
-    // ------------------------------------------------------------ Auswahl
+    // ------------------------------------------------------------ Selection
 
     public void Select(Annotation? annotation)
     {
@@ -224,7 +224,7 @@ public partial class ImageEditorViewModel : ObservableObject
         _markerSelected = false;
     }
 
-    /// <summary>Eigenschaftsfelder aus der Auswahl (bzw. den Vorgaben) befüllen.</summary>
+    /// <summary>Fill the property fields from the selection (or the defaults).</summary>
     private void SyncFromSelection()
     {
         if (_selectedId is not null && SelectedAnnotation is null) _selectedId = null;
@@ -270,7 +270,7 @@ public partial class ImageEditorViewModel : ObservableObject
         Invalidate();
     }
 
-    // ------------------------------------------------------------ Eigenschaften → Modell
+    // ------------------------------------------------------------ Properties → model
 
     partial void OnColorChanged(string value)
     {
@@ -330,7 +330,7 @@ public partial class ImageEditorViewModel : ObservableObject
         Invalidate();
     }
 
-    // ------------------------------------------------------------ Befehle
+    // ------------------------------------------------------------ Commands
 
     [RelayCommand]
     private void SetColor(string color) => Color = color;
@@ -372,7 +372,7 @@ public partial class ImageEditorViewModel : ObservableObject
         if (Step is { Crop: not null } step) _host.Change(() => step.Crop = null);
     }
 
-    /// <summary>Auswahl mit den Pfeiltasten verschieben.</summary>
+    /// <summary>Move the selection with the arrow keys.</summary>
     public void Nudge(double dx, double dy)
     {
         if (SelectedAnnotation is { } a)
@@ -381,13 +381,13 @@ public partial class ImageEditorViewModel : ObservableObject
             _host.Change(() => { m.X += dx; m.Y += dy; }, $"nudge:marker:{Step.Id}");
     }
 
-    // ------------------------------------------------------------ Schnittstelle für die Zeichenfläche
+    // ------------------------------------------------------------ Interface for the drawing surface
 
     public void BeginEdit() => _host.BeginChange();
 
     public void EndEdit() => _host.EndChange();
 
-    /// <summary>Neue Anmerkung mit den aktuellen Vorgaben (innerhalb von BeginEdit/EndEdit aufrufen).</summary>
+    /// <summary>New annotation with the current defaults (call within BeginEdit/EndEdit).</summary>
     public Annotation AddAnnotation(AnnotationKind kind, double x, double y)
     {
         var a = new Annotation
@@ -412,7 +412,7 @@ public partial class ImageEditorViewModel : ObservableObject
         if (_selectedId == a.Id) _selectedId = null;
     }
 
-    /// <summary>Nach dem Anlegen eines Elements zurück zum Auswahlwerkzeug und Eigenschaften zeigen.</summary>
+    /// <summary>After creating an element, return to the select tool and show its properties.</summary>
     public void FinishCreate(Annotation created)
     {
         Tool = EditorTool.Select;

@@ -11,14 +11,14 @@ using StepTrail.ViewModels;
 namespace StepTrail.Views;
 
 /// <summary>
-/// Zeichenfläche des Bildeditors. Zeigt Screenshot, Anmerkungen, Markierung und Zuschnitt
-/// und setzt Mausaktionen in Modelländerungen um. Gezeichnet wird direkt mit <see cref="DrawingContext"/>
-/// in Bildpixel-Koordinaten (über eine Skalierungstransformation) – das hält Editor und Export deckungsgleich.
-/// DataContext muss ein <see cref="ImageEditorViewModel"/> sein.
+/// Drawing surface of the image editor. Shows the screenshot, annotations, marker and crop
+/// and turns mouse actions into model changes. Drawing happens directly with <see cref="DrawingContext"/>
+/// in image pixel coordinates (via a scale transform) – that keeps the editor and the export identical.
+/// DataContext must be an <see cref="ImageEditorViewModel"/>.
 /// </summary>
 public sealed class ImageEditorSurface : FrameworkElement
 {
-    private const double HandleSize = 10;    // in DIP, unabhängig vom Zoom
+    private const double HandleSize = 10;    // in DIP, independent of zoom
     private const double HitTolerance = 6;   // in DIP
     private const double ImageMargin = 16;
 
@@ -44,7 +44,7 @@ public sealed class ImageEditorSurface : FrameworkElement
     private (double X, double Y, double W, double H) _origin;
     private Rect? _cropDraft;
 
-    // Verpixelung ist rechenintensiv – Ergebnis je Bild und Bereich zwischenspeichern.
+    // Pixelation is expensive – cache the result per image and area.
     private readonly Dictionary<(int Image, int X, int Y, int W, int H), Drawing> _pixelCache = new();
 
     public ImageEditorSurface()
@@ -66,14 +66,14 @@ public sealed class ImageEditorSurface : FrameworkElement
 
     private void OnInvalidated(object? sender, EventArgs e) => InvalidateVisual();
 
-    // ================================================================ Koordinaten
+    // ================================================================ Coordinates
 
     private void UpdateTransform(BitmapSource image)
     {
         double w = image.PixelWidth, h = image.PixelHeight;
         double availableW = Math.Max(1, ActualWidth - 2 * ImageMargin);
         double availableH = Math.Max(1, ActualHeight - 2 * ImageMargin);
-        // Einpassen, aber nie größer als 1 Bildpixel = 1 Bildschirmpixel (sonst unscharf).
+        // Fit, but never larger than 1 image pixel = 1 screen pixel (otherwise blurry).
         double dpi = VisualTreeHelper.GetDpi(this).DpiScaleX;
         _scale = Math.Min(Math.Min(availableW / w, availableH / h), 1.0 / dpi);
         _offsetX = Math.Round((ActualWidth - w * _scale) / 2);
@@ -84,11 +84,11 @@ public sealed class ImageEditorSurface : FrameworkElement
     private Point ToView(double x, double y) => new(x * _scale + _offsetX, y * _scale + _offsetY);
     private double Tolerance => HitTolerance / _scale;
 
-    // ================================================================ Zeichnen
+    // ================================================================ Drawing
 
     protected override void OnRender(DrawingContext dc)
     {
-        // Transparenter Hintergrund, damit die ganze Fläche Mausereignisse bekommt.
+        // Transparent background so the whole area receives mouse events.
         dc.DrawRectangle(Brushes.Transparent, null, new Rect(RenderSize));
 
         if (_vm?.Step is not { } step || _vm.Image is not { } image) return;
@@ -135,7 +135,7 @@ public sealed class ImageEditorSurface : FrameworkElement
             image.CopyPixels(new Int32Rect(r.X, r.Y, r.Width, r.Height), buffer, stride, 0);
 
             var group = new DrawingGroup();
-            RenderOptions.SetEdgeMode(group, EdgeMode.Aliased); // keine Haarlinien zwischen den Blöcken
+            RenderOptions.SetEdgeMode(group, EdgeMode.Aliased); // no hairlines between the blocks
             using (var gc = group.Open())
             {
                 foreach (var b in Pixelator.Compute(buffer, stride, r.Width, r.Height))
@@ -212,7 +212,7 @@ public sealed class ImageEditorSurface : FrameworkElement
         dc.DrawText(text, new Point(a.X + pad, a.Y + pad));
     }
 
-    /// <summary>Entspricht <see cref="MarkerRenderer.Draw"/> (GDI+).</summary>
+    /// <summary>Matches <see cref="MarkerRenderer.Draw"/> (GDI+).</summary>
     private static void DrawMarker(DrawingContext dc, MarkerData m, StepKind kind, PixelPoint? click)
     {
         var color = ToColor(m.Color, Color.FromRgb(0xE5, 0x39, 0x35));
@@ -292,7 +292,7 @@ public sealed class ImageEditorSurface : FrameworkElement
         }
     }
 
-    // ================================================================ Treffer & Griffe
+    // ================================================================ Hit testing and handles
 
     private object? SelectedObject() =>
         (object?)_vm?.SelectedAnnotation ?? (_vm?.IsMarkerSelected == true ? _vm.Step?.Marker : null);
@@ -331,7 +331,7 @@ public sealed class ImageEditorSurface : FrameworkElement
         var rect = NormalizedRect(m.X, m.Y, m.Width, m.Height);
         double reach = m.Thickness / 2 + tol;
 
-        // Kleine Markierungen auch innen greifbar machen.
+        // Make small markers grabbable on the inside too.
         if (Math.Max(rect.Width, rect.Height) < 90 && rect.Contains(p)) return true;
 
         if (m.Shape == MarkerShape.Rectangle) return NearBorder(rect, p, reach);
@@ -360,7 +360,7 @@ public sealed class ImageEditorSurface : FrameworkElement
         return Math.Sqrt(x * x + y * y);
     }
 
-    /// <summary>Griffpunkte in Bildkoordinaten. Rechtecke: Ecken im Uhrzeigersinn ab links oben; Pfeil: Start, Ende.</summary>
+    /// <summary>Handles in image coordinates. Rectangles: corners clockwise from top-left; arrow: start, end.</summary>
     private List<Point> Handles(object target)
     {
         if (target is Annotation { Kind: AnnotationKind.Arrow } arrow)
@@ -411,7 +411,7 @@ public sealed class ImageEditorSurface : FrameworkElement
         }
     }
 
-    // ================================================================ Maus
+    // ================================================================ Mouse
 
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
     {
@@ -572,7 +572,7 @@ public sealed class ImageEditorSurface : FrameworkElement
     {
         var mode = _drag;
         var target = _dragTarget;
-        _drag = DragMode.None; // vor ReleaseMouseCapture, das erneut LostMouseCapture auslöst
+        _drag = DragMode.None; // before ReleaseMouseCapture, which raises LostMouseCapture again
         _dragTarget = null;
         if (IsMouseCaptured) ReleaseMouseCapture();
         var vm = _vm!;
@@ -582,7 +582,7 @@ public sealed class ImageEditorSurface : FrameworkElement
             case DragMode.Create:
                 var created = (Annotation)target!;
                 bool tooSmall = Math.Abs(created.Width) * _scale < 5 && Math.Abs(created.Height) * _scale < 5;
-                if (tooSmall) vm.RemoveAnnotation(created); // einfacher Klick ohne Ziehen: nichts anlegen
+                if (tooSmall) vm.RemoveAnnotation(created); // simple click without dragging: create nothing
                 vm.EndEdit();
                 if (!tooSmall) vm.FinishCreate(created);
                 break;
@@ -622,7 +622,7 @@ public sealed class ImageEditorSurface : FrameworkElement
         Cursor = vm.Tool == EditorTool.Crop ? Cursors.Cross : HitTestItem(p) is not null ? Cursors.SizeAll : Cursors.Arrow;
     }
 
-    // ================================================================ Tastatur
+    // ================================================================ Keyboard
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
@@ -650,7 +650,7 @@ public sealed class ImageEditorSurface : FrameworkElement
         e.Handled = true;
     }
 
-    // ================================================================ Helfer
+    // ================================================================ Helpers
 
     private static Rect NormalizedRect(double x, double y, double w, double h)
     {

@@ -7,51 +7,60 @@
         xmlns:views="clr-namespace:StepTrail.Views"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=vm:MainViewModel}"
-        Title="Einstellungen – StepTrail" Width="560" Height="640" MinHeight="400"
+        Title="Settings – StepTrail" Width="580" Height="660" MinHeight="400"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
-        FontFamily="Segoe UI" FontSize="13" Background="{StaticResource PanelBackground}">
-    <!-- Änderungen werden sofort gespeichert (siehe MainViewModel). -->
+        FontFamily="Segoe UI" FontSize="13"
+        Background="{DynamicResource PanelBackground}" Foreground="{DynamicResource TextBrush}">
+    <!-- Changes are saved immediately (see MainViewModel). -->
     <DockPanel>
-        <Border DockPanel.Dock="Bottom" Background="{StaticResource ToolbarBackground}" Padding="16,10"
-                BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0">
+        <Border DockPanel.Dock="Bottom" Background="{DynamicResource ToolbarBackground}" Padding="16,10"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
             <DockPanel>
-                <Button DockPanel.Dock="Right" Content="Schließen" IsDefault="True" IsCancel="True" Margin="0" Click="OnCloseClick" />
-                <TextBlock VerticalAlignment="Center" Foreground="{StaticResource MutedText}" FontSize="12"
-                           Text="Änderungen werden sofort übernommen." />
+                <Button DockPanel.Dock="Right" Content="Close" IsDefault="True" IsCancel="True" Margin="0" Click="OnCloseClick" />
+                <TextBlock VerticalAlignment="Center" Foreground="{DynamicResource MutedText}" FontSize="12"
+                           Text="Changes are applied immediately." />
             </DockPanel>
         </Border>
 
         <TabControl Margin="12" Padding="16,12">
-            <!-- ===================== Aufnahme ===================== -->
-            <TabItem Header="Aufnahme">
+            <!-- ===================== General ===================== -->
+            <TabItem Header="General">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel>
-                        <TextBlock Text="Bereich" Style="{StaticResource FieldLabel}" Margin="0,0,0,3" />
+                        <TextBlock Text="Appearance" Style="{StaticResource SectionHeader}" />
+                        <TextBlock Text="Color mode" Style="{StaticResource FieldLabel}" Margin="0,0,0,3" />
+                        <ComboBox ItemsSource="{Binding ThemeOptions}" DisplayMemberPath="Label"
+                                  SelectedValuePath="Value" SelectedValue="{Binding Theme}" HorizontalAlignment="Left" MinWidth="220" />
+                        <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource MutedText}" FontSize="12" Margin="0,6,0,0"
+                                   Text="&quot;Use Windows setting&quot; follows Settings → Personalization → Colors → Choose your app mode, also while StepTrail is running." />
+
+                        <TextBlock Text="Capture" Style="{StaticResource SectionHeader}" Margin="0,24,0,6" />
+                        <TextBlock Text="Area" Style="{StaticResource FieldLabel}" Margin="0,0,0,3" />
                         <ComboBox ItemsSource="{Binding CaptureModeOptions}" DisplayMemberPath="Label"
-                                  SelectedValuePath="Value" SelectedValue="{Binding CaptureMode}" />
+                                  SelectedValuePath="Value" SelectedValue="{Binding CaptureMode}" HorizontalAlignment="Left" MinWidth="220" />
 
-                        <CheckBox Content="Angeklicktes Element hervorheben" IsChecked="{Binding HighlightElement}" Margin="0,12,0,0"
-                                  ToolTip="Rahmen um Schaltfläche/Feld statt Kreis um die Klickstelle (wenn per UI Automation erkennbar)." />
+                        <CheckBox Content="Highlight the clicked element" IsChecked="{Binding HighlightElement}" Margin="0,12,0,0"
+                                  ToolTip="A frame around the button/field instead of a circle around the click point (if UI Automation can detect it)." />
 
-                        <CheckBox Content="Automatisch um die Klickstelle zuschneiden" IsChecked="{Binding AutoCrop}" Margin="0,8,0,0"
-                                  ToolTip="Neue Schritte zeigen nur einen Ausschnitt; das Original bleibt erhalten und lässt sich im Editor wieder aufziehen." />
-                        <StackPanel Orientation="Horizontal" Margin="24,6,0,0">
-                            <TextBlock Text="Größe:" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{StaticResource MutedText}" />
-                            <TextBox Width="70" Text="{Binding AutoCropWidth}" />
+                        <CheckBox Content="Crop automatically around the click point" IsChecked="{Binding AutoCrop}" Margin="0,8,0,0"
+                                  ToolTip="New steps show only a section; the original is kept and the crop can be widened again in the editor." />
+                        <StackPanel Orientation="Horizontal" Margin="28,6,0,0">
+                            <TextBlock Text="Size:" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource MutedText}" />
+                            <TextBox Width="80" Text="{Binding AutoCropWidth}" />
                             <TextBlock Text=" × " VerticalAlignment="Center" />
-                            <TextBox Width="70" Text="{Binding AutoCropHeight}" />
-                            <TextBlock Text=" px  (gilt auch für „Um Klickstelle zuschneiden“)" VerticalAlignment="Center"
-                                       Foreground="{StaticResource MutedText}" FontSize="12" />
+                            <TextBox Width="80" Text="{Binding AutoCropHeight}" />
+                            <TextBlock Text=" px  (also used by &quot;Crop around click&quot;)" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource MutedText}" FontSize="12" />
                         </StackPanel>
 
-                        <TextBlock Text="Ordner für neue Aufnahmen" Style="{StaticResource FieldLabel}" Margin="0,16,0,3" />
+                        <TextBlock Text="Folder for new recordings" Style="{StaticResource FieldLabel}" Margin="0,16,0,3" />
                         <DockPanel>
-                            <Button DockPanel.Dock="Right" Content="Standard" Command="{Binding ResetOutputFolderCommand}" Margin="6,0,0,0" />
-                            <Button DockPanel.Dock="Right" Content="Ändern …" Command="{Binding ChangeOutputFolderCommand}" Margin="6,0,0,0" />
-                            <TextBox Text="{Binding OutputFolder, Mode=OneWay}" IsReadOnly="True" Foreground="{StaticResource MutedText}" />
+                            <Button DockPanel.Dock="Right" Content="Default" Command="{Binding ResetOutputFolderCommand}" Margin="6,0,0,0" />
+                            <Button DockPanel.Dock="Right" Content="Change …" Command="{Binding ChangeOutputFolderCommand}" Margin="6,0,0,0" />
+                            <TextBox Text="{Binding OutputFolder, Mode=OneWay}" IsReadOnly="True" Foreground="{DynamicResource MutedText}" />
                         </DockPanel>
 
-                        <TextBlock Text="Markierung" Style="{StaticResource SectionHeader}" Margin="0,22,0,0" />
+                        <TextBlock Text="Click marker" Style="{StaticResource SectionHeader}" Margin="0,24,0,0" />
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
@@ -59,123 +68,127 @@
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
                             <StackPanel>
-                                <TextBlock Text="Form" Style="{StaticResource FieldLabel}" />
+                                <TextBlock Text="Shape" Style="{StaticResource FieldLabel}" />
                                 <ComboBox ItemsSource="{Binding MarkerShapeOptions}" DisplayMemberPath="Label"
                                           SelectedValuePath="Value" SelectedValue="{Binding MarkerShape}" />
                             </StackPanel>
                             <StackPanel Grid.Column="2">
-                                <TextBlock Text="Farbe (#RRGGBB)" Style="{StaticResource FieldLabel}" />
+                                <TextBlock Text="Color (#RRGGBB)" Style="{StaticResource FieldLabel}" />
                                 <DockPanel>
-                                    <Border DockPanel.Dock="Right" Width="26" Height="26" Margin="6,0,0,0" CornerRadius="4"
-                                            BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
+                                    <Border DockPanel.Dock="Right" Width="28" Height="28" Margin="6,0,0,0" CornerRadius="5"
+                                            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
                                             Background="{Binding MarkerColor, FallbackValue=Transparent}" />
                                     <TextBox Text="{Binding MarkerColor, UpdateSourceTrigger=PropertyChanged}" />
                                 </DockPanel>
                             </StackPanel>
                         </Grid>
                         <TextBlock Style="{StaticResource FieldLabel}">
-                            <Run Text="Größe (Kreis um die Klickstelle): " /><Run Text="{Binding MarkerSize, Mode=OneWay}" /><Run Text=" px" />
+                            <Run Text="Size (circle around the click point): " /><Run Text="{Binding MarkerSize, Mode=OneWay}" /><Run Text=" px" />
                         </TextBlock>
                         <Slider Minimum="16" Maximum="160" TickFrequency="4" IsSnapToTickEnabled="True" Value="{Binding MarkerSize}" />
                         <TextBlock Style="{StaticResource FieldLabel}">
-                            <Run Text="Linienstärke: " /><Run Text="{Binding MarkerThickness, Mode=OneWay}" /><Run Text=" px" />
+                            <Run Text="Line width: " /><Run Text="{Binding MarkerThickness, Mode=OneWay}" /><Run Text=" px" />
                         </TextBlock>
                         <Slider Minimum="1" Maximum="12" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding MarkerThickness}" />
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
 
-            <!-- ===================== Tastatur & Datenschutz ===================== -->
-            <TabItem Header="Tastatur &amp; Datenschutz">
-                <StackPanel>
-                    <CheckBox Content="Tastatureingaben aufzeichnen" IsChecked="{Binding RecordKeyboard}" FontWeight="SemiBold" />
-                    <TextBlock TextWrapping="Wrap" Foreground="{StaticResource MutedText}" Margin="24,4,0,0" LineHeight="19">
-                        Getippter Text zwischen zwei Klicks wird zu einem eigenen Schritt („Gib ‚Max Mustermann‘ ein“).
-                        <LineBreak /><LineBreak />
-                        In Passwortfeldern wird nie etwas mitgeschrieben – nur „gib das Passwort ein“.
-                        Lässt sich ein Feld nicht sicher prüfen, wird der Inhalt ebenfalls weggelassen („gib den Text ein“).
-                        <LineBreak /><LineBreak />
-                        Ausgeschaltet wird die Tastatur gar nicht erst abgehört.
-                    </TextBlock>
+            <!-- ===================== Keyboard and privacy ===================== -->
+            <TabItem Header="Keyboard and privacy">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <CheckBox Content="Record keyboard input" IsChecked="{Binding RecordKeyboard}" FontWeight="SemiBold" />
+                        <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource MutedText}" Margin="28,4,0,0" LineHeight="19">
+                            Text typed between two clicks becomes a step of its own ("Type “Jane Doe”").
+                            <LineBreak /><LineBreak />
+                            Nothing is ever recorded in password fields – only "enter the password".
+                            If a field can't be checked safely, its content is left out as well ("enter the text").
+                            <LineBreak /><LineBreak />
+                            When this is off, the keyboard isn't monitored at all.
+                        </TextBlock>
 
-                    <TextBlock Text="Tastenkürzel (systemweit)" Style="{StaticResource SectionHeader}" Margin="0,24,0,6" />
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="170" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions>
-                            <RowDefinition />
-                            <RowDefinition Height="8" />
-                            <RowDefinition />
-                        </Grid.RowDefinitions>
-                        <TextBlock Text="Aufnahme starten/beenden" VerticalAlignment="Center" />
-                        <views:HotkeyBox Grid.Column="1" Gesture="{Binding HotkeyStartStop}" AutomationProperties.Name="Tastenkürzel Start/Stopp" />
-                        <TextBlock Grid.Row="2" Text="Pause/Fortsetzen" VerticalAlignment="Center" />
-                        <views:HotkeyBox Grid.Row="2" Grid.Column="1" Gesture="{Binding HotkeyPause}" AutomationProperties.Name="Tastenkürzel Pause" />
-                    </Grid>
-                    <TextBlock Text="{Binding HotkeyError}" Foreground="{StaticResource AccentBrush}" TextWrapping="Wrap" Margin="0,8,0,0"
-                               Visibility="{Binding HotkeyError, Converter={StaticResource NonEmptyToVisibility}}" />
-                    <DockPanel Margin="0,10,0,0">
-                        <Button DockPanel.Dock="Left" Content="Standard wiederherstellen" Command="{Binding RestoreDefaultHotkeysCommand}" />
-                        <TextBlock TextWrapping="Wrap" Foreground="{StaticResource MutedText}" FontSize="12" VerticalAlignment="Center" Margin="8,0,0,0"
-                                   Text="Neue Kürzel gelten nach dem Schließen dieses Fensters." />
-                    </DockPanel>
-                </StackPanel>
+                        <TextBlock Text="Shortcuts (system-wide)" Style="{StaticResource SectionHeader}" Margin="0,24,0,6" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="170" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition />
+                                <RowDefinition Height="8" />
+                                <RowDefinition />
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="Start/stop recording" VerticalAlignment="Center" />
+                            <views:HotkeyBox Grid.Column="1" Gesture="{Binding HotkeyStartStop}" AutomationProperties.Name="Start/stop shortcut" />
+                            <TextBlock Grid.Row="2" Text="Pause/resume" VerticalAlignment="Center" />
+                            <views:HotkeyBox Grid.Row="2" Grid.Column="1" Gesture="{Binding HotkeyPause}" AutomationProperties.Name="Pause shortcut" />
+                        </Grid>
+                        <TextBlock Text="{Binding HotkeyError}" Foreground="{DynamicResource WarningText}" TextWrapping="Wrap" Margin="0,8,0,0"
+                                   Visibility="{Binding HotkeyError, Converter={StaticResource NonEmptyToVisibility}}" />
+                        <DockPanel Margin="0,10,0,0">
+                            <Button DockPanel.Dock="Left" Content="Restore defaults" Command="{Binding RestoreDefaultHotkeysCommand}" />
+                            <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource MutedText}" FontSize="12" VerticalAlignment="Center" Margin="8,0,0,0"
+                                       Text="New shortcuts take effect after this window is closed." />
+                        </DockPanel>
+                    </StackPanel>
+                </ScrollViewer>
             </TabItem>
 
             <!-- ===================== Updates ===================== -->
             <TabItem Header="Updates">
                 <StackPanel>
                     <TextBlock>
-                        <Run Text="Installierte Version: " /><Run Text="{Binding AppVersion, Mode=OneWay}" FontWeight="SemiBold" />
+                        <Run Text="Installed version: " /><Run Text="{Binding AppVersion, Mode=OneWay}" FontWeight="SemiBold" />
                     </TextBlock>
 
-                    <CheckBox Content="Beim Start nach Updates suchen" IsChecked="{Binding CheckForUpdatesOnStartup}" Margin="0,14,0,0" />
+                    <CheckBox Content="Check for updates at startup" IsChecked="{Binding CheckForUpdatesOnStartup}" Margin="0,14,0,0" />
 
-                    <TextBlock Text="GitHub-Repository (Besitzer/Name)" Style="{StaticResource FieldLabel}" Margin="0,14,0,3" />
-                    <TextBox Text="{Binding UpdateRepository, UpdateSourceTrigger=LostFocus}"
-                             ToolTip="z. B. meinname/StepTrail oder https://github.com/meinname/StepTrail" />
-                    <TextBlock TextWrapping="Wrap" Foreground="{StaticResource MutedText}" FontSize="12" Margin="0,4,0,0"
-                               Text="StepTrail fragt dort das neueste Release ab und lädt die Datei StepTrail-Setup-x.y.z.exe. Das Repository muss öffentlich sein." />
+                    <TextBlock Margin="0,14,0,0">
+                        <Run Text="Update source: " /><Run Text="{Binding UpdateSourceText, Mode=OneWay}" FontWeight="SemiBold" />
+                    </TextBlock>
+                    <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource MutedText}" FontSize="12" Margin="0,4,0,0"
+                               Text="StepTrail checks the latest official release there and downloads the setup from it." />
 
                     <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
-                        <Button Content="Jetzt nach Updates suchen" Command="{Binding CheckForUpdatesCommand}" />
-                        <Button Content="Installieren …" Command="{Binding InstallUpdateCommand}"
+                        <Button Content="Check for updates now" Command="{Binding CheckForUpdatesCommand}" />
+                        <Button Content="Install …" Command="{Binding InstallUpdateCommand}"
                                 Visibility="{Binding HasUpdate, Converter={StaticResource BoolToVisibility}}" />
                     </StackPanel>
                     <TextBlock Text="{Binding UpdateStatus}" TextWrapping="Wrap" Margin="0,10,0,0"
                                Visibility="{Binding UpdateStatus, Converter={StaticResource NonEmptyToVisibility}}" />
 
-                    <TextBlock TextWrapping="Wrap" Foreground="{StaticResource MutedText}" FontSize="12" Margin="0,18,0,0" LineHeight="18"
-                               Text="Bei der Update-Prüfung wird nur die öffentliche GitHub-Schnittstelle abgefragt – ohne Anmeldung und ohne Angaben zu dir oder deinen Anleitungen. Das Setup wird vor dem Start anhand der Prüfsumme von GitHub kontrolliert." />
+                    <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource MutedText}" FontSize="12" Margin="0,18,0,0" LineHeight="18"
+                               Text="The update check only queries the public GitHub API – without signing in and without any information about you or your guides. Before it runs, the setup is verified against the checksum GitHub provides." />
                 </StackPanel>
             </TabItem>
 
-            <!-- ===================== Info ===================== -->
-            <TabItem Header="Info">
+            <!-- ===================== About ===================== -->
+            <TabItem Header="About">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel>
                         <TextBlock FontSize="18" FontWeight="SemiBold">
                             <Run Text="StepTrail " /><Run Text="{Binding AppVersion, Mode=OneWay}" />
                         </TextBlock>
-                        <TextBlock Foreground="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,4,0,0"
-                                   Text="Schritt-für-Schritt-Anleitungen per Mausklick. Alle Daten bleiben auf diesem Computer – keine Cloud, keine Telemetrie. Nur die (abschaltbare) Update-Prüfung fragt bei GitHub nach einer neuen Version." />
+                        <TextBlock Foreground="{DynamicResource MutedText}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                   Text="Step-by-step guides from your mouse clicks. All data stays on this computer – no cloud, no telemetry. Only the update check (which you can turn off) asks GitHub for a new version." />
+                        <TextBlock Foreground="{DynamicResource MutedText}" TextWrapping="Wrap" Margin="0,8,0,0"
+                                   Text="© 2026 Alexander Opitz. Free software under the GNU General Public License v3 or later, without any warranty. Source code: github.com/alexanderopitz/StepTrail" />
 
-                        <TextBlock Text="Verwendete Open-Source-Komponenten" Style="{StaticResource SectionHeader}" Margin="0,20,0,6" />
+                        <TextBlock Text="Open-source components" Style="{StaticResource SectionHeader}" Margin="0,20,0,6" />
                         <TextBlock TextWrapping="Wrap" LineHeight="20">
-                            CommunityToolkit.Mvvm – MIT-Lizenz<LineBreak />
-                            FlaUI (UI Automation) – MIT-Lizenz<LineBreak />
-                            DocumentFormat.OpenXml (Word-Export) – MIT-Lizenz<LineBreak />
-                            SkiaSharp (PDF-Export) – MIT-Lizenz; enthält Skia (BSD-3-Clause)
+                            CommunityToolkit.Mvvm – MIT License<LineBreak />
+                            FlaUI (UI Automation) – MIT License<LineBreak />
+                            DocumentFormat.OpenXml (Word export) – MIT License<LineBreak />
+                            SkiaSharp (PDF export) – MIT License; includes Skia (BSD-3-Clause)
                         </TextBlock>
-                        <TextBlock Foreground="{StaticResource MutedText}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0"
-                                   Text="Die vollständigen Lizenztexte liegen im Installationsordner in THIRD-PARTY-NOTICES.txt." />
+                        <TextBlock Foreground="{DynamicResource MutedText}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0"
+                                   Text="The full license texts are in THIRD-PARTY-NOTICES.txt in the installation folder." />
 
-                        <TextBlock Text="Fehlersuche" Style="{StaticResource SectionHeader}" Margin="0,20,0,6" />
-                        <TextBlock TextWrapping="Wrap" Foreground="{StaticResource MutedText}" Margin="0,0,0,8"
-                                   Text="Das Protokoll enthält technische Abläufe (Klickpositionen, Fehler), aber keine getippten Texte." />
-                        <Button Content="Protokollordner öffnen" Command="{Binding OpenLogFolderCommand}" HorizontalAlignment="Left" />
+                        <TextBlock Text="Troubleshooting" Style="{StaticResource SectionHeader}" Margin="0,20,0,6" />
+                        <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource MutedText}" Margin="0,0,0,8"
+                                   Text="The log contains technical events (click positions, errors) but no typed text." />
+                        <Button Content="Open log folder" Command="{Binding OpenLogFolderCommand}" HorizontalAlignment="Left" />
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

@@ -1,4 +1,4 @@
-# Build-Ausgaben
+# Build output
 bin/
 obj/
 *.user
@@ -6,6 +6,6 @@ obj/
 # Visual Studio
 .vs/
 
-# Installer-Zwischenstand und fertige Setups (die Setups kommen in GitHub-Releases)
+# Installer intermediate files and finished setups (setups go into GitHub releases)
 installer/publish/
 installer/output/

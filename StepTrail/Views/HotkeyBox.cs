@@ -6,8 +6,8 @@ using StepTrail.Models;
 namespace StepTrail.Views;
 
 /// <summary>
-/// Eingabefeld, das eine Tastenkombination aufnimmt: hineinklicken und die gewünschten Tasten drücken.
-/// Tab (ohne Zusatztaste) wechselt wie gewohnt zum nächsten Feld, Esc bricht ab.
+/// Input field that records a key combination: click into it and press the keys you want.
+/// Tab (without a modifier) moves to the next field as usual, Esc cancels.
 /// </summary>
 public sealed class HotkeyBox : TextBox
 {
@@ -21,7 +21,7 @@ public sealed class HotkeyBox : TextBox
         IsReadOnlyCaretVisible = false;
         IsUndoEnabled = false;
         Cursor = Cursors.Hand;
-        ToolTip = "Hineinklicken und die neue Tastenkombination drücken";
+        ToolTip = "Click here and press the new key combination";
         InputMethod.SetIsInputMethodEnabled(this, false);
     }
 
@@ -36,7 +36,7 @@ public sealed class HotkeyBox : TextBox
     protected override void OnGotKeyboardFocus(KeyboardFocusChangedEventArgs e)
     {
         base.OnGotKeyboardFocus(e);
-        Text = "Tastenkombination drücken …";
+        Text = "Press a key combination …";
     }
 
     protected override void OnLostKeyboardFocus(KeyboardFocusChangedEventArgs e)
@@ -51,7 +51,7 @@ public sealed class HotkeyBox : TextBox
         var modifiers = ToHotkeyModifiers(Keyboard.Modifiers);
 
         if (key == Key.Tab && modifiers is HotkeyModifiers.None or HotkeyModifiers.Shift)
-            return; // normale Fokus-Navigation
+            return; // normal focus navigation
 
         e.Handled = true;
 
@@ -65,7 +65,7 @@ public sealed class HotkeyBox : TextBox
         if (key is Key.LeftCtrl or Key.RightCtrl or Key.LeftShift or Key.RightShift or Key.LeftAlt or Key.RightAlt
             or Key.LWin or Key.RWin)
         {
-            // Nur Zusatztasten gedrückt: Zwischenstand zeigen
+            // Only modifiers pressed: show the intermediate state
             Text = KeyNamesPrefix(modifiers) + "…";
             return;
         }
@@ -73,7 +73,7 @@ public sealed class HotkeyBox : TextBox
         var gesture = new HotkeyGesture(modifiers, (uint)KeyInterop.VirtualKeyFromKey(key));
         if (!gesture.IsValid)
         {
-            Text = $"{gesture.DisplayText} – bitte mit Strg, Alt oder Win kombinieren";
+            Text = $"{gesture.DisplayText} – combine it with Ctrl, Alt or Win";
             return;
         }
 
@@ -82,8 +82,8 @@ public sealed class HotkeyBox : TextBox
     }
 
     private static string KeyNamesPrefix(HotkeyModifiers m) =>
-        ((m & HotkeyModifiers.Ctrl) != 0 ? "Strg+" : "") +
-        ((m & HotkeyModifiers.Shift) != 0 ? "Umschalt+" : "") +
+        ((m & HotkeyModifiers.Ctrl) != 0 ? "Ctrl+" : "") +
+        ((m & HotkeyModifiers.Shift) != 0 ? "Shift+" : "") +
         ((m & HotkeyModifiers.Alt) != 0 ? "Alt+" : "") +
         ((m & HotkeyModifiers.Win) != 0 ? "Win+" : "");
 

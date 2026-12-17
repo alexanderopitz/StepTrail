@@ -1,17 +1,17 @@
 namespace StepTrail.Models;
 
-/// <summary>Per UI Automation ermitteltes Element (angeklickt oder fokussiert).</summary>
+/// <summary>Element found via UI Automation (clicked or focused).</summary>
 public sealed class UiElementInfo
 {
     public string Name { get; set; } = string.Empty;
 
-    /// <summary>UIA-Steuerelementtyp, z. B. "Button", "Edit", "MenuItem".</summary>
+    /// <summary>UIA control type, e.g. "Button", "Edit", "MenuItem".</summary>
     public string ControlType { get; set; } = string.Empty;
 
     public string AutomationId { get; set; } = string.Empty;
     public string ClassName { get; set; } = string.Empty;
 
-    /// <summary>Bounding Rectangle in Bildschirmpixeln (virtueller Desktop).</summary>
+    /// <summary>Bounding rectangle in screen pixels (virtual desktop).</summary>
     public PixelRect? ScreenBounds { get; set; }
 
     public bool IsPassword { get; set; }
@@ -19,23 +19,23 @@ public sealed class UiElementInfo
 
 public enum KeySegmentKind
 {
-    /// <summary>Getippter Text (Value enthält ihn).</summary>
+    /// <summary>Typed text (Value contains it).</summary>
     Text,
-    /// <summary>Eingabe in ein Passwortfeld – Inhalt wird nie gespeichert.</summary>
+    /// <summary>Input into a password field – the content is never stored.</summary>
     Password,
-    /// <summary>Feld konnte nicht geprüft werden – Inhalt vorsichtshalber verworfen.</summary>
+    /// <summary>The field couldn't be checked – content discarded to be safe.</summary>
     Hidden,
-    /// <summary>Einzelne Taste oder Tastenkombination (Value = Anzeigename, z. B. "Strg+C").</summary>
+    /// <summary>Single key or key combination (Value = display name, e.g. "Ctrl+C").</summary>
     Key,
 }
 
-/// <summary>Ein Teil einer zusammengefassten Tastatureingabe.</summary>
+/// <summary>One part of a combined keyboard input.</summary>
 public sealed class KeySegment
 {
     public KeySegmentKind Kind { get; set; }
     public string? Value { get; set; }
     public int Count { get; set; } = 1;
 
-    /// <summary>Name des Feldes, in das getippt wurde (falls bekannt).</summary>
+    /// <summary>Name of the field that was typed into (if known).</summary>
     public string? FieldName { get; set; }
 }

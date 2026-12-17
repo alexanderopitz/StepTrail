@@ -6,19 +6,19 @@ using StepTrail.Models;
 namespace StepTrail.Services;
 
 /// <summary>
-/// Ermittelt per UI Automation (UIA3 über FlaUI) das Element unter einem Punkt bzw. das fokussierte Element.
+/// Finds the element under a point or the focused element via UI Automation (UIA3 through FlaUI).
 ///
-/// Wichtig:
-/// - UIA-Aufrufe gehen per COM in die Zielanwendung und können hängen, wenn diese nicht reagiert.
-///   Deshalb läuft jede Abfrage auf dem Threadpool mit hartem Timeout; im Zweifel kommt null zurück.
-/// - Das UIA3Automation-Objekt wird auf einem MTA-Thread (Threadpool) erzeugt, nie auf dem UI-Thread,
-///   damit Aufrufe nicht über den WPF-Dispatcher marshallt werden.
+/// Important:
+/// - UIA calls go into the target application via COM and can hang if it doesn't respond.
+///   So every query runs on the thread pool with a hard timeout; when in doubt, null is returned.
+/// - The UIA3Automation object is created on an MTA thread (thread pool), never on the UI thread,
+///   so calls aren't marshalled through the WPF dispatcher.
 /// </summary>
 public sealed class UiAutomationService : IDisposable
 {
     private static readonly TimeSpan QueryTimeout = TimeSpan.FromMilliseconds(1500);
 
-    /// <summary>Typen, die als "Ziel" eines Klicks sinnvoll sind. Innere Text-/Bildelemente werden zu diesen hochgereicht.</summary>
+    /// <summary>Types that make sense as the "target" of a click. Inner text/image elements are passed up to these.</summary>
     private static readonly HashSet<ControlType> MeaningfulTypes =
     [
         ControlType.Button, ControlType.SplitButton, ControlType.MenuItem, ControlType.TabItem,
@@ -33,14 +33,14 @@ public sealed class UiAutomationService : IDisposable
     {
         var automation = new UIA3Automation
         {
-            // Zielanwendung antwortet nicht -> UIA bricht selbst ab, statt ewig zu blockieren.
+            // Target application doesn't respond -> UIA aborts by itself instead of blocking forever.
             ConnectionTimeout = TimeSpan.FromMilliseconds(1000),
             TransactionTimeout = TimeSpan.FromMilliseconds(1000),
         };
         return automation;
     }
 
-    /// <summary>Element unter einem Bildschirmpunkt (physische Pixel). null bei Fehler/Timeout.</summary>
+    /// <summary>Element under a screen point (physical pixels). null on error/timeout.</summary>
     public Task<UiElementInfo?> GetElementAtAsync(int x, int y) => RunWithTimeout(() =>
     {
         var automation = _automation.Value;
@@ -49,13 +49,13 @@ public sealed class UiAutomationService : IDisposable
         var target = FindMeaningfulAncestor(automation, element);
 
         var info = ToInfo(target);
-        // Ziel hat keinen Namen, das ursprünglich getroffene (z. B. Text im Button) aber schon.
+        // The target has no name, but the originally hit element (e.g. text in the button) does.
         if (string.IsNullOrWhiteSpace(info.Name) && !ReferenceEquals(target, element))
             info.Name = Clean(element.Properties.Name.ValueOrDefault);
         return info;
     });
 
-    /// <summary>Aktuell fokussiertes Element (für Tastatureingaben und Passwortprüfung).</summary>
+    /// <summary>Currently focused element (for keyboard input and the password check).</summary>
     public Task<UiElementInfo?> GetFocusedElementAsync() => RunWithTimeout(() =>
     {
         var element = _automation.Value.FocusedElement();
@@ -91,7 +91,7 @@ public sealed class UiAutomationService : IDisposable
         };
     }
 
-    /// <summary>Zeilenumbrüche entfernen und überlange Namen kürzen.</summary>
+    /// <summary>Remove line breaks and shorten overly long names.</summary>
     private static string Clean(string? value)
     {
         if (string.IsNullOrWhiteSpace(value)) return string.Empty;
@@ -108,13 +108,13 @@ public sealed class UiAutomationService : IDisposable
         }
         catch (TimeoutException)
         {
-            Log.Info("UI-Automation-Abfrage: Zeitüberschreitung.");
+            Log.Info("UI Automation query: timeout.");
             _ = task.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
             return null;
         }
         catch (Exception ex)
         {
-            Log.Info($"UI-Automation-Abfrage fehlgeschlagen: {ex.GetType().Name}: {ex.Message}");
+            Log.Info($"UI Automation query failed: {ex.GetType().Name}: {ex.Message}");
             return null;
         }
     }

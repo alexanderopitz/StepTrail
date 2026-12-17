@@ -3,9 +3,9 @@ using StepTrail.Models;
 namespace StepTrail.Services;
 
 /// <summary>
-/// Erzeugt die automatischen Schritttexte, z. B.
-/// „Klicke auf die Schaltfläche ‚Speichern‘ im Fenster ‚Editor‘.“ oder
-/// „Gib ‚Max Mustermann‘ in das Feld ‚Name‘ ein und drücke Tab.“
+/// Produces the automatic step texts, e.g.
+/// "Click the “Save” button in the “Editor” window." or
+/// "Type “Jane Doe” in the “Name” field and press Tab."
 /// </summary>
 public static class StepTextBuilder
 {
@@ -13,7 +13,7 @@ public static class StepTextBuilder
         ? BuildKeyboard(step.KeySegments ?? [])
         : BuildClick(step);
 
-    // ---------------------------------------------------------------- Klicks
+    // ---------------------------------------------------------------- Clicks
 
     private static string BuildClick(StepData step)
     {
@@ -21,20 +21,20 @@ public static class StepTextBuilder
         string window = WindowName(step);
         string name = element?.Name ?? string.Empty;
 
-        // Fenstertitel nur anhängen, wenn er etwas Neues sagt.
+        // Only append the window title if it adds something new.
         string suffix = window.Length > 0 && !string.Equals(window, name, StringComparison.OrdinalIgnoreCase)
-            ? $" im Fenster {Q(window)}"
+            ? $" in the {Q(window)} window"
             : string.Empty;
 
         if (element is null || name.Length == 0)
         {
-            // Kein verwertbares Element: Phase-1-Verhalten (Fenster bzw. Klickstelle).
-            string where = window.Length > 0 ? $"in das Fenster {Q(window)}" : "auf die markierte Stelle";
+            // No usable element: describe the window or the click point.
+            string where = window.Length > 0 ? $"in the {Q(window)} window" : "on the highlighted spot";
             return step.Kind switch
             {
-                StepKind.RightClick => $"Klicke mit der rechten Maustaste {where}.",
-                StepKind.DoubleClick => $"Doppelklicke {where}.",
-                _ => $"Klicke {where}.",
+                StepKind.RightClick => $"Right-click {where}.",
+                StepKind.DoubleClick => $"Double-click {where}.",
+                _ => $"Click {where}.",
             };
         }
 
@@ -43,59 +43,59 @@ public static class StepTextBuilder
 
         return step.Kind switch
         {
-            StepKind.RightClick => $"Klicke mit der rechten Maustaste auf {target}{suffix}.",
-            StepKind.DoubleClick => $"Doppelklicke auf {target}{suffix}.",
+            StepKind.RightClick => $"Right-click {target}{suffix}.",
+            StepKind.DoubleClick => $"Double-click {target}{suffix}.",
             _ => type switch
             {
-                "MenuItem" => $"Wähle den Menüeintrag {Q(name)}{suffix}.",
-                "TabItem" => $"Wechsle zur Registerkarte {Q(name)}{suffix}.",
-                "Edit" or "Document" => $"Klicke in das Feld {Q(name)}{suffix}.",
-                "ListItem" or "TreeItem" or "DataItem" => $"Wähle den Eintrag {Q(name)}{suffix}.",
-                "RadioButton" => $"Wähle die Option {Q(name)}{suffix}.",
-                "ComboBox" => $"Öffne die Auswahlliste {Q(name)}{suffix}.",
-                _ => $"Klicke auf {target}{suffix}.",
+                "MenuItem" => $"Choose the {Q(name)} menu item{suffix}.",
+                "TabItem" => $"Switch to the {Q(name)} tab{suffix}.",
+                "Edit" or "Document" => $"Click in the {Q(name)} field{suffix}.",
+                "ListItem" or "TreeItem" or "DataItem" => $"Select the {Q(name)} entry{suffix}.",
+                "RadioButton" => $"Select the {Q(name)} option{suffix}.",
+                "ComboBox" => $"Open the {Q(name)} drop-down list{suffix}.",
+                _ => $"Click {target}{suffix}.",
             },
         };
     }
 
-    /// <summary>Element als Objekt im Akkusativ, z. B. "die Schaltfläche ‚OK‘".</summary>
+    /// <summary>The element as an object, e.g. "the “OK” button".</summary>
     public static string DescribeElement(string controlType, string name) => controlType switch
     {
-        "Button" or "SplitButton" => $"die Schaltfläche {Q(name)}",
-        "MenuItem" => $"den Menüeintrag {Q(name)}",
-        "TabItem" => $"die Registerkarte {Q(name)}",
-        "Edit" or "Document" => $"das Feld {Q(name)}",
-        "ListItem" or "TreeItem" or "DataItem" => $"den Eintrag {Q(name)}",
-        "CheckBox" => $"das Kontrollkästchen {Q(name)}",
-        "RadioButton" => $"die Option {Q(name)}",
-        "ComboBox" => $"die Auswahlliste {Q(name)}",
-        "Hyperlink" => $"den Link {Q(name)}",
-        "Image" => $"das Bild {Q(name)}",
-        "HeaderItem" => $"die Spaltenüberschrift {Q(name)}",
+        "Button" or "SplitButton" => $"the {Q(name)} button",
+        "MenuItem" => $"the {Q(name)} menu item",
+        "TabItem" => $"the {Q(name)} tab",
+        "Edit" or "Document" => $"the {Q(name)} field",
+        "ListItem" or "TreeItem" or "DataItem" => $"the {Q(name)} entry",
+        "CheckBox" => $"the {Q(name)} check box",
+        "RadioButton" => $"the {Q(name)} option",
+        "ComboBox" => $"the {Q(name)} drop-down list",
+        "Hyperlink" => $"the {Q(name)} link",
+        "Image" => $"the {Q(name)} image",
+        "HeaderItem" => $"the {Q(name)} column header",
         _ => Q(name),
     };
 
-    /// <summary>Deutscher Name eines UIA-Steuerelementtyps für die Anzeige.</summary>
+    /// <summary>Display name of a UIA control type.</summary>
     public static string ControlTypeLabel(string controlType) => controlType switch
     {
-        "Button" or "SplitButton" => "Schaltfläche",
-        "MenuItem" => "Menüeintrag",
-        "TabItem" => "Registerkarte",
-        "Edit" => "Eingabefeld",
-        "Document" => "Dokument",
-        "ListItem" or "TreeItem" or "DataItem" => "Eintrag",
-        "CheckBox" => "Kontrollkästchen",
+        "Button" or "SplitButton" => "Button",
+        "MenuItem" => "Menu item",
+        "TabItem" => "Tab",
+        "Edit" => "Input field",
+        "Document" => "Document",
+        "ListItem" or "TreeItem" or "DataItem" => "Entry",
+        "CheckBox" => "Check box",
         "RadioButton" => "Option",
-        "ComboBox" => "Auswahlliste",
+        "ComboBox" => "Drop-down list",
         "Hyperlink" => "Link",
-        "Image" => "Bild",
+        "Image" => "Image",
         "Text" => "Text",
-        "Window" => "Fenster",
-        "Pane" => "Bereich",
+        "Window" => "Window",
+        "Pane" => "Pane",
         _ => controlType,
     };
 
-    // ------------------------------------------------------ Tastatureingaben
+    // ------------------------------------------------------ Keyboard input
 
     public static string BuildKeyboard(IReadOnlyList<KeySegment> segments)
     {
@@ -108,36 +108,36 @@ public static class StepTextBuilder
             {
                 case KeySegmentKind.Text:
                     string field = !fieldMentioned && !string.IsNullOrWhiteSpace(segment.FieldName)
-                        ? $" in das Feld {Q(segment.FieldName!)}"
+                        ? $" in the {Q(segment.FieldName!)} field"
                         : string.Empty;
                     fieldMentioned |= field.Length > 0;
-                    parts.Add($"gib {Q(ShortenValue(segment.Value ?? string.Empty))}{field} ein");
+                    parts.Add($"type {Q(ShortenValue(segment.Value ?? string.Empty))}{field}");
                     break;
 
                 case KeySegmentKind.Password:
-                    parts.Add("gib das Passwort ein");
+                    parts.Add("enter the password");
                     break;
 
                 case KeySegmentKind.Hidden:
-                    parts.Add("gib den Text ein");
+                    parts.Add("enter the text");
                     break;
 
                 case KeySegmentKind.Key:
-                    string key = segment.Value == "Eingabetaste" ? "die Eingabetaste" : segment.Value ?? string.Empty;
-                    parts.Add(segment.Count > 1 ? $"drücke {segment.Count}× {key}" : $"drücke {key}");
+                    string key = segment.Value ?? string.Empty;
+                    parts.Add(segment.Count > 1 ? $"press {key} {segment.Count} times" : $"press {key}");
                     break;
             }
         }
 
-        if (parts.Count == 0) return "Tastatureingabe.";
+        if (parts.Count == 0) return "Keyboard input.";
 
         string sentence = parts.Count == 1
             ? parts[0]
-            : string.Join(", ", parts.Take(parts.Count - 1)) + " und " + parts[^1];
+            : string.Join(", ", parts.Take(parts.Count - 1)) + " and " + parts[^1];
         return char.ToUpper(sentence[0]) + sentence[1..] + ".";
     }
 
-    // ---------------------------------------------------------------- Helfer
+    // ---------------------------------------------------------------- Helpers
 
     private static string WindowName(StepData step)
     {
@@ -152,6 +152,6 @@ public static class StepTextBuilder
         return value.Length > 120 ? value[..119] + "…" : value;
     }
 
-    /// <summary>Deutsche halbe Anführungszeichen: ‚Text‘.</summary>
-    private static string Q(string text) => $"‚{text}‘";
+    /// <summary>Typographic double quotes: “Text”.</summary>
+    private static string Q(string text) => $"“{text}”";
 }
