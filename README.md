@@ -93,7 +93,7 @@ The built-in updater checks the GitHub releases of the repository set in `StepTr
 | `StepTrail/Views` | WPF windows and the image editor surface |
 | `StepTrail/Themes` | Light and dark color palettes |
 | `installer` | Inno Setup script and build script |
-| `tools` | Helper scripts (`make-icon.ps1` renders the app icon) |
+| `StepTrail/Assets` | App icon (`StepTrail.ico`) and its SVG sources (icon and logo) |
 
 ## Contributing
 
