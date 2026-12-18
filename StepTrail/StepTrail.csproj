@@ -8,7 +8,7 @@
     <UseWPF>true</UseWPF>
     <RootNamespace>StepTrail</RootNamespace>
     <AssemblyName>StepTrail</AssemblyName>
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <Product>StepTrail</Product>
     <Description>Step-by-step guides from your mouse clicks</Description>
     <Copyright>© 2026 Alexander Opitz – GNU GPL v3 or later</Copyright>
