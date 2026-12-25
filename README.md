@@ -99,6 +99,15 @@ The built-in updater checks the GitHub releases of the repository set in `StepTr
 
 Bug reports, ideas and pull requests are welcome – please open an [issue](https://github.com/alexanderopitz/StepTrail/issues) first for larger changes.
 
+## How this was built
+
+Most of the code was written with the help of AI assistants. I defined the features and the design, tested the result and reviewed parts of the code.
+
+- **Tested by hand:** Windows 11
+- **Automated tests:** none yet
+
+StepTrail records clicks and keyboard input while a recording is running. Check your guide for sensitive data before you share it.
+
 ## License
 
 Copyright © 2026 Alexander Opitz
